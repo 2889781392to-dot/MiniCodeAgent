@@ -8,14 +8,22 @@ from uuid import UUID, uuid4
 
 from .chat_payload import encode_chat_payload
 from .config import LoopLimits
+from .context.archive import SessionArchive
 from .context.budget import BudgetPolicy, ContextMeasurementSnapshot, SystemPromptParts, TokenEstimate, TokenEstimator
 from .context.builder import ContextBuilder, ContextProjection
 from .context.events import (
     AssistantMessagePayload,
+    CompletionGateFeedbackPayload,
     HistoryError,
     ModelRequestStartedPayload,
     ModelRequestTrigger,
     SessionCreatedPayload,
+    StagePlanSeed,
+    StageContract,
+    StageReplanPayload,
+    HandoffEvidence,
+    TaskMode,
+    ToolApprovalPayload,
     ToolResultPayload,
     TurnFinishedPayload,
     UserMessagePayload,
@@ -24,9 +32,13 @@ from .context.events import (
 from .context.manager import CompactionDiagnostic, ContextWindowManager
 from .context.replay import SessionState
 from .context.writer import EventWriteError, SessionEventWriter
+from .execution.evidence import snapshot
+from .execution.gate import INSTRUCTIONS, check_completion
+from .execution.trajectory import same_failed_strategy
 from .project_memory import ProjectMemoryError, load_project_memory
-from .protocol import ChatRequest, ModelError, ModelReply, TurnOutcome
+from .protocol import ChatRequest, ModelError, ModelReply, ToolResult, TurnOutcome
 from .tools.registry import ToolRegistry
+from .tools.permissions import ApprovalRequest
 from .workspace import Workspace
 
 SYSTEM_PROMPT = (
@@ -50,9 +62,15 @@ class _Turn:
     retried_overflow: bool = False
     in_flight_call: UUID | None = None
     request_id: UUID | None = None
+    task_mode: TaskMode | None = None
+    gate_feedback: CompletionGateFeedbackPayload | None = None
+    handoff: HandoffEvidence | None = None
+    saved_stop: tuple[str, int] | None = None
 
 
 class AgentLoop:
+    _completion_check = staticmethod(check_completion)
+
     def __init__(
         self,
         client: ModelClient,
@@ -68,7 +86,12 @@ class AgentLoop:
         token_estimator: TokenEstimator | None = None,
         budget_policy: BudgetPolicy | None = None,
         compact_context: bool = False,
+        archive_root: Path | None = None,
         on_measurement: Callable[[ContextMeasurementSnapshot], None] | None = None,
+        task_mode: TaskMode | None = None,
+        stage_controller: bool = False,
+        stage_contract: StageContract | None = None,
+        stage_grader: Callable[[HandoffEvidence], Path] | None = None,
     ) -> None:
         self.client = client
         self.registry = registry
@@ -76,12 +99,44 @@ class AgentLoop:
         self.writer = writer
         self.builder = builder
         self.limits = limits
-        self.track_requests = track_requests
+        self.track_requests = track_requests or task_mode == "edit" or archive_root is not None
+        self.task_mode = task_mode
+        if stage_contract is not None and (not stage_controller or task_mode != "edit"):
+            raise ValueError("Stage contracts require a controlled edit turn.")
+        self.stage_contract = stage_contract
+        self.stage_grader = stage_grader
+        self.stage_controller = stage_controller
         self.system_prompt = system_prompt
         self._environment_prompt = environment_prompt
         self._token_estimator = token_estimator if token_estimator is not None else TokenEstimator()
         self._budget_policy = budget_policy
         self._window_manager = None
+        self._archive = None
+        if archive_root is not None:
+            archive_root = Path(archive_root).absolute()
+            if not writer.holds_log_lease:
+                raise ValueError("Archive-backed compaction requires the active Session JSONL write lease.")
+            history = writer.history
+            if not compact_context and not any(e.type == "compaction_committed" and e.payload.policy_version == 2
+                                               for e in history):
+                raise ValueError("Enable compaction to create a new archive-backed Session.")
+            if archive_root.resolve().is_relative_to(workspace.root) or archive_root.resolve() != archive_root:
+                raise ValueError("The archive must be in a trusted directory outside the workspace.")
+            self._archive = SessionArchive(archive_root, writer.session_id)
+            self._archive.check_summary_receipts()
+            if not history or history[0].type != "session_created":
+                raise ValueError("Archived context requires a bound Session.")
+            metadata = history[0].payload
+            if metadata.parent_session_id is not None:
+                # Fork copied the raw facts, with new event IDs. Publish originals
+                # in the child's namespace without reading the parent's store.
+                for event in history[:metadata.parent_through_seq]:
+                    if event.type == "compaction_committed" and event.payload.policy_version == 2:
+                        self._archive.persist(history[:event.payload.base_seq], event.payload)
+            registry.register(self._archive.definition(lambda: writer.history))
+        elif compact_context and any(event.type == "compaction_committed" and event.payload.policy_version == 2
+                                     for event in writer.history):
+            raise ValueError("Resume archive-backed compaction with its Session archive enabled.")
         if compact_context:
             if budget_policy is None:
                 raise ValueError("Context compaction requires an explicit budget policy.")
@@ -91,7 +146,8 @@ class AgentLoop:
             encode_summary = client.summary_payload if getattr(type(client), "summary_payload", None) is not None else None
             self._window_manager = ContextWindowManager(
                 builder, self._token_estimator, budget_policy, encode=encode, enable_checkpoint=True,
-                summarizer=summarizer, encode_summary=encode_summary,
+                summarizer=summarizer, encode_summary=encode_summary, archive_mode=self._archive is not None,
+                summary_journal=self._archive,
             )
         self._on_measurement = on_measurement
         self._measurements: list[ContextMeasurementSnapshot] = []
@@ -101,9 +157,14 @@ class AgentLoop:
         """Local observations for the most recent run_turn or continue_turn."""
         return tuple(self._measurements)
 
+    def _stage_policy(self, mode):
+        if self.stage_controller and mode == "edit":
+            return "v2.5" if self.stage_contract is not None else "v2.4"
+        return None
+
     def run_turn(self, content: str) -> TurnOutcome:
         self._measurements.clear()
-        turn = _Turn()
+        turn = _Turn(task_mode=self.task_mode)
         if not content.strip():
             return TurnOutcome(turn_id=turn.id, status="failed", reason="empty_input")
         return self._run(turn, trigger="initial", content=content)
@@ -115,23 +176,35 @@ class AgentLoop:
         current = state.current_turn
         if current is None or current.finished is not None:
             raise HistoryError("There is no open turn to continue.")
+        user = state.history[current.user_seq - 1].payload
+        if user.stage_contract != self.stage_contract or user.stage_policy != self._stage_policy(current.task_mode):
+            raise HistoryError("Continue the turn with its original stage controller policy.")
         if current.pending_calls:
             raise HistoryError("Settle pending calls before continuing the turn.")
         if not self.track_requests or current.latest_request is None:
             raise HistoryError("Request attempt history is unavailable. Start a new turn.")
         reply = current.latest_reply.payload if current.latest_reply is not None else None
+        if self._archive is not None and (reply is None or reply.request_id != current.latest_request.request_id):
+            raise HistoryError("The registered request has no confirmed response. Reconcile its upstream ledger before continuation.")
+        saved_stop = None
+        trigger: ModelRequestTrigger = "gate_followup" if current.gate_pending else "resume"
         if (
             isinstance(reply, AssistantMessagePayload)
             and reply.request_id == current.latest_request.request_id
             and not reply.tool_calls
         ):
-            raise HistoryError("The latest reply must be finalized before continuing.")
+            if current.task_mode != "edit" or reply.finish_reason != "stop" or not reply.content.strip():
+                raise HistoryError("The latest reply must be finalized before continuing.")
+            if not current.gate_pending:
+                assert current.latest_reply is not None
+                saved_stop = (reply.content, current.latest_reply.seq)
         turn = _Turn(
             id=current.turn_id, model_attempts=current.model_attempts,
             tool_batches=current.tool_batches, retried_transient=current.retried_transient,
             retried_overflow=current.retried_overflow,
+            task_mode=current.task_mode, gate_feedback=current.gate_feedback, saved_stop=saved_stop,
         )
-        return self._run(turn, trigger="resume")
+        return self._run(turn, trigger=trigger)
 
     def _run(self, turn: _Turn, *, trigger: ModelRequestTrigger, content: str | None = None) -> TurnOutcome:
         try:
@@ -141,8 +214,20 @@ class AgentLoop:
                     if turn.model_attempts < self.limits.max_provider_calls else SystemPromptParts(self.system_prompt)
                 )
                 if content is not None:
-                    self.writer.append("user_message", UserMessagePayload(turn_id=turn.id, content=content))
-                outcome = self._drive(turn, trigger, system_parts)
+                    revision = snapshot(self.workspace) if turn.task_mode == "edit" else None
+                    controlled = self.stage_controller and turn.task_mode == "edit"
+                    self.writer.append("user_message", UserMessagePayload(
+                        turn_id=turn.id, content=content, task_mode=turn.task_mode,
+                        workspace_revision=revision.digest if revision is not None else None,
+                        stage_policy=self._stage_policy(turn.task_mode), stage_contract=self.stage_contract,
+                        stage_plan_seed=StagePlanSeed.from_task(content) if controlled else None,
+                    ))
+                outcome = None
+                if turn.saved_stop is not None:
+                    outcome = self._gate_completion(turn, *turn.saved_stop)
+                    trigger = "gate_followup"
+                if outcome is None:
+                    outcome = self._drive(turn, trigger, system_parts)
             except KeyboardInterrupt:
                 active, pending = inspect_history(self.writer.history)
                 if active == turn.id:
@@ -164,7 +249,7 @@ class AgentLoop:
                 isinstance(event.payload, UserMessagePayload) and event.payload.turn_id == turn.id
                 for event in self.writer.history
             ):
-                outcome = self._finish_turn(outcome)
+                outcome = self._finish_turn(outcome, turn.handoff)
             return outcome
         except ProjectMemoryError as exc:
             return TurnOutcome(turn_id=turn.id, status="failed", reason="project_memory_error", content=str(exc))
@@ -188,17 +273,39 @@ class AgentLoop:
         return SystemPromptParts(self.system_prompt, project_memory, runtime_context)
 
     def _drive(self, turn: _Turn, trigger: ModelRequestTrigger, system_parts: SystemPromptParts) -> TurnOutcome:
-        system_prompt = system_parts.text
-        while turn.model_attempts < self.limits.max_provider_calls:
+        while True:
+            if self.stage_contract is not None:
+                from .execution.stage import handoff_evidence
+                proof = handoff_evidence(self.writer.history, self.workspace, self.stage_contract)
+                if proof is not None:
+                    outcome = self._handoff(turn, proof)
+                    if outcome is not None:
+                        return outcome
+            if turn.model_attempts >= self.limits.max_provider_calls:
+                break
             history = self.writer.history
-            projection = self.builder.project(history, system_prompt)
+            request_parts = system_parts
+            if turn.gate_feedback is not None:
+                feedback = turn.gate_feedback
+                request_parts = SystemPromptParts(
+                    system_parts.system_prompt,
+                    system_parts.project_memory,
+                    system_parts.runtime_context + f"\n\n[Completion gate, assistant seq {feedback.assistant_seq}] "
+                    + INSTRUCTIONS[feedback.reason],
+                )
+            if self.stage_controller and turn.task_mode == "edit":
+                from .execution.stage import guidance
+                feedback_text = guidance(self.writer, self.limits.max_tool_batches - turn.tool_batches)
+                request_parts = replace(request_parts, runtime_context=request_parts.runtime_context + "\n[Stage controller]" + feedback_text)
+                history = self.writer.history
+            projection = self.builder.project(history, request_parts.text)
             with self.registry.fixed_bindings():
                 tools = self.registry.definitions()
                 comparison = None
                 if self._window_manager is None:
                     request = ChatRequest(messages=projection.messages, tools=tools)
                 else:
-                    prepared = self._window_manager.prepare(history, projection, system_parts, tools)
+                    prepared = self._window_manager.prepare(history, projection, request_parts, tools)
                     comparison = prepared.diagnostic
                     if not comparison.can_send:
                         assert self._budget_policy is not None
@@ -212,11 +319,11 @@ class AgentLoop:
                             ),
                         )
                     if prepared.compaction is not None:
-                        self.writer.append("compaction_committed", prepared.compaction)
+                        self._commit_compaction(history, prepared.compaction)
                     request, projection = prepared.request, prepared.projection
                 try:
                     reply, projection = self._request_with_overflow_recovery(
-                        turn, request, projection, trigger, system_parts, comparison,
+                        turn, request, projection, trigger, request_parts, comparison,
                     )
                 except ModelError as exc:
                     return TurnOutcome(turn_id=turn.id, status="failed", reason=exc.kind, content=str(exc))
@@ -244,7 +351,11 @@ class AgentLoop:
                     turn.tool_batches += 1
                     for call in reply.tool_calls:
                         turn.in_flight_call = call.call_id
-                        result = self.registry.execute(call, self.workspace)
+                        result = self._stage_tool(
+                            call, turn.task_mode,
+                            repeated=lambda *key: same_failed_strategy(self.writer.history, *key),
+                            receipt=lambda approval, allowed: self._record_approval(turn, approval, allowed),
+                        )
                         self.writer.append("tool_result", ToolResultPayload(
                             turn_id=turn.id, **result.model_dump(mode="python"),
                         ))
@@ -256,6 +367,12 @@ class AgentLoop:
 
                 seq = self._save_reply(turn, reply, projection)
                 completed = reply.finish_reason == "stop" and bool(reply.content.strip())
+                if completed and turn.task_mode == "edit":
+                    outcome = self._gate_completion(turn, reply.content, seq)
+                    if outcome is None:
+                        trigger = "gate_followup"
+                        continue
+                    return outcome
                 return TurnOutcome(
                     turn_id=turn.id, status="completed" if completed else "failed",
                     reason="model_stop" if completed else "unexpected_finish_reason",
@@ -263,6 +380,66 @@ class AgentLoop:
                 )
 
         return TurnOutcome(turn_id=turn.id, status="limited", reason="provider_call_limit")
+
+    def _stage_tool(self, call, task_mode, **options):
+        if self.stage_contract is not None:
+            from .execution.stage import handoff_evidence
+            if handoff_evidence(self.writer.history, self.workspace, self.stage_contract):
+                return ToolResult(call_id=call.call_id, status="error",
+                                  output="Stage ready for independent grading. Call skipped before dispatch.",
+                                  details={"execution_outcome": "not_started", "error_code": "stage_ready"})
+        return self._execute_tool(call, task_mode, **options)
+
+    def _handoff(self, turn, proof):
+        from .execution.stage import checked_grade, stage_state
+        if self.stage_grader is not None:
+            status, digest, revision = checked_grade(self.stage_grader(proof), self.workspace)
+            if revision != proof.workspace_revision:
+                raise HistoryError("Independent grader received a different workspace revision.")
+            if status == "business_failed" and stage_state(self.writer.history)["repair_attempts"] < 2:
+                last = self.writer.history[-1]
+                self.writer.append("stage_replan", StageReplanPayload(turn_id=turn.id, reason="independent_failure",
+                                   source_seq=last.seq, grade_sha256=digest, rejected_revision=revision))
+                return None
+        turn.handoff = proof
+        return TurnOutcome(turn_id=turn.id, status="completed", reason="stage_handoff_ready")
+
+    def _execute_tool(self, call, task_mode, **options):
+        if self.stage_controller and task_mode == "edit":
+            from .execution.stage import execute
+            return execute(self.registry, self.workspace, self.writer, call, **options)
+        return self.registry.execute(call, self.workspace, **options)
+
+    def _record_approval(self, turn: _Turn, approval: ApprovalRequest, allowed: bool) -> None:
+        self.writer.append("tool_approval_decided", ToolApprovalPayload(
+            turn_id=turn.id, call_id=approval.call_id, action=approval.action, target=str(approval.target),
+            fingerprint=approval.fingerprint, approved=allowed, before=approval.before,
+            after=approval.after, argv=approval.argv, timeout_seconds=approval.timeout_seconds,
+            workspace_revision=approval.workspace_revision, test_files=approval.test_files,
+            test_policy=approval.test_policy, max_output_chars=approval.max_output_chars,
+        ))
+
+    def _gate_completion(self, turn: _Turn, content: str, seq: int) -> TurnOutcome | None:
+        problem, reason = self._completion_check(self.writer.history, turn.id, self.workspace)
+        if self.stage_controller:
+            from .execution.stage import stage_state
+            state = stage_state(self.writer.history)
+            if self.stage_contract is not None and problem is None:
+                problem, reason = "missing_stage_change", "completion_unverified"
+            if not state["plan_seq"]:
+                problem, reason = "missing_stage_plan", "completion_unverified"
+            elif not state["effective_files"]:
+                problem, reason = "missing_stage_change", "completion_unverified"
+        if problem is None:
+            return TurnOutcome(turn_id=turn.id, status="completed", reason=reason, content=content, assistant_seq=seq)
+        if turn.gate_feedback is None and turn.model_attempts < self.limits.max_provider_calls:
+            feedback = CompletionGateFeedbackPayload(turn_id=turn.id, assistant_seq=seq, reason=problem)
+            self.writer.append("completion_gate_feedback", feedback)
+            turn.gate_feedback = feedback
+            return None
+        return TurnOutcome(
+            turn_id=turn.id, status="limited", reason=reason, content=INSTRUCTIONS[problem], assistant_seq=seq,
+        )
 
     def _request_with_overflow_recovery(
         self, turn: _Turn, request: ChatRequest, projection: ContextProjection,
@@ -290,10 +467,18 @@ class AgentLoop:
                 "context_length", f"No strictly smaller context fits after provider rejection "
                 f"[{prepared.diagnostic.status}; rejected estimate {rejected_tokens}].",
             )
-        self.writer.append("compaction_committed", prepared.compaction)
+        self._commit_compaction(self.writer.history, prepared.compaction)
         turn.retried_overflow = True
         reply = self._request(turn, prepared.request, "retry_overflow", system_parts, prepared.diagnostic)
         return reply, prepared.projection
+
+    def _commit_compaction(self, history, payload):
+        if self._archive is not None:
+            try:
+                self._archive.persist(history, payload)
+            except (OSError, ValueError, KeyError) as exc:
+                raise EventWriteError("Could not persist and verify the Session archive before compaction.") from exc
+        self.writer.append("compaction_committed", payload)
 
     def _request(
         self, turn: _Turn, request: ChatRequest, trigger: ModelRequestTrigger, system_parts: SystemPromptParts,
@@ -311,6 +496,7 @@ class AgentLoop:
                 return self._complete(request, system_parts, start, comparison)
             except ModelError as exc:
                 if (trigger == "retry_overflow" or not exc.retryable or turn.retried_transient
+                        or (self._archive is not None and exc.kind in {"timeout", "connection"})
                         or turn.model_attempts >= self.limits.max_provider_calls):
                     raise
                 turn.retried_transient = True
@@ -381,10 +567,10 @@ class AgentLoop:
                         # An observer does not participate in request or event settlement.
                         pass
 
-    def _finish_turn(self, outcome: TurnOutcome) -> TurnOutcome:
+    def _finish_turn(self, outcome: TurnOutcome, handoff=None) -> TurnOutcome:
         payload = TurnFinishedPayload(
             turn_id=outcome.turn_id, status=outcome.status, reason=outcome.reason,
-            assistant_seq=outcome.assistant_seq,
+            assistant_seq=outcome.assistant_seq, handoff=handoff,
         )
         try:
             self.writer.append("turn_finished", payload)
@@ -433,6 +619,7 @@ class AgentLoop:
             usage=reply.usage,
             tool_calls=reply.tool_calls if accept else (),
             rejected_tool_calls=reply.tool_calls if rejected else (),
-            consumed_call_ids=projection.consumed_call_ids,
+            consumed_call_ids=(projection.consumed_call_ids if self._archive is None
+                               or reply.finish_reason in {"stop", "tool_calls", "length"} else ()),
         ))
         return event.seq

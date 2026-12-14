@@ -10,11 +10,13 @@ from .builder import ContextBuilder, ContextProjection
 from .events import (
     AssistantMessagePayload,
     Checkpoint,
+    CompletionGateFeedbackPayload,
     ConversationHistory,
     HistoryError,
     ModelRequestStartedPayload,
     SessionCreatedPayload,
     SessionEvent,
+    TaskMode,
     TextReplacement,
     ToolResultPayload,
     TurnFinishedPayload,
@@ -38,6 +40,9 @@ class TurnState:
     latest_request: ModelRequestStartedPayload | None = None
     retried_transient: bool = False
     retried_overflow: bool = False
+    task_mode: TaskMode | None = None
+    gate_feedback: CompletionGateFeedbackPayload | None = None
+    gate_pending: bool = False
 
     @property
     def model_attempts(self) -> int:
@@ -106,12 +111,15 @@ class SessionReducer:
 
         payload = event.payload
         if isinstance(payload, UserMessagePayload):
-            state._turn = TurnState(turn_id=payload.turn_id, user_seq=event.seq)
+            state._turn = TurnState(turn_id=payload.turn_id, user_seq=event.seq, task_mode=payload.task_mode)
+        elif isinstance(payload, CompletionGateFeedbackPayload):
+            assert state._turn is not None
+            state._turn = replace(state._turn, gate_feedback=payload, gate_pending=True)
         elif isinstance(payload, ModelRequestStartedPayload):
             assert state._turn is not None
             state._turn = replace(
                 state._turn, latest_request=payload, retried_transient=state._turns.retried_transient,
-                retried_overflow=state._turns.retried_overflow,
+                retried_overflow=state._turns.retried_overflow, gate_pending=False,
             )
         elif isinstance(payload, AssistantMessagePayload):
             assert state._turn is not None

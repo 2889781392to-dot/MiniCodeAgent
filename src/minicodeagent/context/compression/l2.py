@@ -46,7 +46,18 @@ def _command_section(output: str) -> _Section:
     return _Section(lines, indexes)
 
 
-def _command_source(result: ToolResult, args: dict) -> tuple[dict, dict[str, _Section]] | None:
+def matches_command_output(result: ToolResult, *, structured_test: bool) -> bool:
+    details = result.details
+    body = f"Exit code: {details.get('exit_code')}\nstdout:\n{details.get('stdout')}\nstderr:\n{details.get('stderr')}"
+    summary = details.get("test_summary") if structured_test else None
+    if summary is not None:
+        if not isinstance(summary, str) or not summary.startswith("Test diagnosis: ") or len(summary) > 480:
+            return False
+        body += "\n" + summary
+    return result.output == body
+
+
+def _command_source(result: ToolResult, args: dict, *, structured_test: bool) -> tuple[dict, dict[str, _Section]] | None:
     details = result.details
     argv = args.get("argv")
     cwd = args.get("cwd")
@@ -58,10 +69,12 @@ def _command_source(result: ToolResult, args: dict) -> tuple[dict, dict[str, _Se
         or not argv[0].strip() or ("cwd" in args and (not isinstance(cwd, str) or not cwd.strip()))
         or type(code) is not int or result.status != ("ok" if code == 0 else "error")
         or not isinstance(stdout, str) or not isinstance(stderr, str)
-        or result.output != f"Exit code: {code}\nstdout:\n{stdout}\nstderr:\n{stderr}"
+        or not matches_command_output(result, structured_test=structured_test)
     ):
         return None
     metadata = {"argv": argv, "exit_code": code}
+    if structured_test and details.get("test_summary"):
+        metadata["test_summary"] = details["test_summary"]
     if cwd is not None:
         metadata["requested_cwd"] = cwd
     for key in ("stdout_truncated", "stderr_truncated", "capture_incomplete"):
@@ -112,7 +125,7 @@ def _search_source(result: ToolResult, args: dict) -> tuple[dict, dict[str, _Sec
 def _source(seq: int, call: ToolCall, result: ToolResult) -> tuple[dict, dict[str, _Section]] | None:
     if (
         type(seq) is not int or seq < 1 or call.call_id != result.call_id
-        or result.status not in {"error", "ok"} or call.name not in {"run_command", "search_code"}
+        or result.status not in {"error", "ok"} or call.name not in {"run_command", "run_tests", "search_code"}
         or result.details.get("execution_outcome") is not None
         or result.details.get("capture_incomplete") or result.details.get("output_truncated")
     ):
@@ -121,7 +134,10 @@ def _source(seq: int, call: ToolCall, result: ToolResult) -> tuple[dict, dict[st
         args = parse_tool_arguments(call.arguments_raw)
     except (ValueError, RecursionError, OverflowError):
         return None
-    source = _command_source(result, args) if call.name == "run_command" else _search_source(result, args)
+    if call.name == "run_tests":
+        args = {"argv": result.details.get("approved_argv"), "cwd": "."}
+    source = (_command_source(result, args, structured_test=call.name == "run_tests")
+              if call.name in {"run_command", "run_tests"} else _search_source(result, args))
     if source is None:
         return None
     metadata, sections = source

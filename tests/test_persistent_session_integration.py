@@ -103,7 +103,7 @@ def test_persistent_cli_repairs_project_and_replays_actual_tool_results(tmp_path
         def isatty(self):
             return True
 
-    terminal = TerminalInput("y\ny\ny\n")
+    terminal = TerminalInput("y\ny\ny\ny\ny\n")
     monkeypatch.setattr(sys, "stdin", terminal)
     requests = capture_model(monkeypatch, respond)
     spawns = []
@@ -126,7 +126,8 @@ def test_persistent_cli_repairs_project_and_replays_actual_tool_results(tmp_path
     assert spawns == list(zip(approved_argv, approved_cwd))
     assert len(spawns) == 3 and approved_argv[0][:4] == [python, "-I", "-B", "-c"]
     assert approved_cwd == [str(workspace)] * 3
-    assert approved_argv[1:] == [test_argv, test_argv]
+    assert [argv[:-1] for argv in approved_argv[1:]] == [test_argv, test_argv]
+    assert all(argv[-1].startswith("--junitxml=") for argv in approved_argv[1:])
     assert source.read_text(encoding="utf-8") == (
         "def total_even(values):\n"
         "    return sum(value for value in values if value % 2 == 0)\n"

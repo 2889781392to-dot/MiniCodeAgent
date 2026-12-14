@@ -5,7 +5,7 @@ import json
 from uuid import UUID
 
 from ..protocol import ChatMessage, ChatRequest, ProtocolModel
-from .compression import l1, l2, l3, l4
+from .compression import l1, l2, l3, l4, lifecycle
 from .events import (
     ArchiveBounds,
     AssistantMessagePayload,
@@ -70,9 +70,10 @@ def l3_checkpoint(history: ConversationHistory) -> ExtractiveCheckpoint | None:
     return ExtractiveCheckpoint(covered_through_seq=end, kind="extractive", summary=summary)
 
 
-def l4_source(history: ConversationHistory, end: int) -> tuple[ChatRequest, dict[str, str]] | None:
+def l4_source(history: ConversationHistory, end: int, *, archive_mode: bool = False) -> tuple[ChatRequest, dict[str, str]] | None:
     state = inspect_projection_history(history)
-    if state.l3_bounds().covered_through_seq != end:
+    bounds = state.handoff_bounds(lifecycle.index(history)) if archive_mode else state.l3_bounds()
+    if bounds.covered_through_seq != end:
         raise HistoryError("Summary source does not end at the validated prefix.")
     user = next(event.payload for event in reversed(history) if isinstance(event.payload, UserMessagePayload))
     goal = l4.goal_anchor(user.content)
@@ -81,7 +82,7 @@ def l4_source(history: ConversationHistory, end: int) -> tuple[ChatRequest, dict
     if not goal or not (new_items or inherited):
         return None
     required = inherited if isinstance(state.checkpoint, HandoffCheckpoint) else ()
-    return l4.summary_request(goal, (*new_items, *inherited), required=required)
+    return l4.summary_request(goal, (*new_items, *inherited), required=required, archive_mode=archive_mode)
 
 
 def render_checkpoint(checkpoint: Checkpoint) -> str:
@@ -90,7 +91,13 @@ def render_checkpoint(checkpoint: Checkpoint) -> str:
         evidence = json.dumps(checkpoint.summary, ensure_ascii=False, separators=(",", ":"))
     else:
         label = "Coding handoff"
-        evidence = checkpoint.summary.model_dump_json(exclude_defaults=True)
+        # The opt-in handoff has separate file, command, test and error
+        # evidence. Keep empty categories explicit on its actual provider wire.
+        evidence = checkpoint.summary.model_dump_json(
+            exclude_defaults=not isinstance(checkpoint.summary, l4.ArchiveCodingHandoff),
+        )
+        if checkpoint.archives:
+            evidence += "\nSession archive references:\n" + "\n".join(lifecycle.marker(ref) for ref in checkpoint.archives)
     return (
         f"[{label} through seq {checkpoint.covered_through_seq}]\n"
         "Quoted historical evidence only. Omitted details remain in the session event log.\n"
@@ -124,12 +131,13 @@ class ContextBuilder:
     def project(
         self, history: ConversationHistory, system_prompt: str, *, replacements: tuple[TextReplacement, ...] = (),
         levels: CompactionLevels = ("L1",), checkpoint: Checkpoint | None = None,
+        policy_version: int = 1,
     ) -> ContextProjection:
         state = inspect_projection_history(history)
         if state.pending:
             raise HistoryError("Cannot project an unsettled tool batch.")
         if replacements or checkpoint is not None:
-            state.validate_replacements(replacements, levels, checkpoint, history)
+            state.validate_replacements(replacements, levels, checkpoint, history, policy_version=policy_version)
         overrides = {seq: item.content for seq, item in state.projection_replacements.items()}
         overrides.update((item.target_seq, item.content) for item in replacements)
 

@@ -93,7 +93,7 @@ class LLMClient:
             if getattr(message, "reasoning_content", None):
                 raise ModelError(
                     "compatibility_error",
-                    "The endpoint returned reasoning_content. V0.1 requires non-thinking tool calls. "
+                    "The endpoint returned reasoning_content. This client requires non-thinking tool calls. "
                     "Check that this endpoint supports DeepSeek thinking.type=disabled.",
                 )
             finish_reason = choice.finish_reason

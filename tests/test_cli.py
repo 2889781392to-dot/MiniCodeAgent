@@ -22,8 +22,61 @@ def test_cli_help_and_missing_configuration(monkeypatch, capsys):
         main(["--help"])
     assert exc.value.code == 0
     assert "--message" in capsys.readouterr().out
-    assert main(["--message", "task"]) == 2
+    assert main(["--task-mode", "inspect", "--message", "task"]) == 2
     assert capsys.readouterr().err.strip() == "Set MINICODEAGENT_API_KEY before running MiniCodeAgent."
+
+
+def test_doctor_checks_settings_offline_without_url_secrets(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "LLMClient", lambda *_: pytest.fail("doctor must stay offline"))
+    monkeypatch.setenv("MINICODEAGENT_API_KEY", "private-key")
+    monkeypatch.setenv("MINICODEAGENT_MODEL", "test-model")
+    monkeypatch.setenv("MINICODEAGENT_BASE_URL", "https://example.org/v1/secret?key=private-key")
+    assert main(["doctor"]) == 0
+    out = capsys.readouterr().out
+    assert "private-key" not in out and "secret" not in out
+    assert json.loads(out)["host"] == "example.org" and json.loads(out)["network_checked"] is False
+    monkeypatch.setenv("MINICODEAGENT_BASE_URL", "https://user:private-key@example.org")
+    assert main(["doctor"]) == 2
+    assert "private-key" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("persistent", [False, True])
+def test_read_only_drops_mutating_tools_even_if_model_requests_them(tmp_path, monkeypatch, capsys, persistent):
+    monkeypatch.setenv("MINICODEAGENT_API_KEY", "offline")
+    monkeypatch.setenv("MINICODEAGENT_MODEL", "offline")
+    monkeypatch.setattr(cli, "_run_environment_prompt", lambda *_: pytest.fail("no executable probe"))
+    workspace = tmp_path / "work"
+    workspace.mkdir()
+    options = ["--workspace", str(workspace)]
+    if persistent:
+        data = ["--data-root", str(tmp_path / "sessions")]
+        assert main(["new", *options, *data]) == 0
+        sid = capsys.readouterr().out.strip()
+        options = ["resume", sid, *data]
+
+    def respond(request):
+        assert {tool.name for tool in request.tools} == {"list_files", "read_file", "search_code"}
+        if request.messages[-1].role == "tool":
+            assert "Unknown tool" in request.messages[-1].content
+            return ModelReply(content="inspected", finish_reason="stop")
+        call = ToolCall(provider_call_id="x", name="write_file",
+                        arguments_raw=json.dumps({"path": "answer", "content": "not allowed"}))
+        return ModelReply(tool_calls=(call,), finish_reason="tool_calls")
+
+    monkeypatch.setattr(cli, "LLMClient", lambda _: SimpleNamespace(complete=respond, close=lambda: None))
+    assert main([*options, "--read-only", "--message", "private-input"], approve_action=lambda _: True) == 0
+    assert not (workspace / "answer").exists()
+    if persistent:
+        capsys.readouterr()
+        monkeypatch.delenv("MINICODEAGENT_API_KEY")
+        path = tmp_path / "sessions" / "sessions" / f"{sid}.jsonl"
+        original = path.read_bytes()
+        workspace.rename(tmp_path / "moved")
+        assert main(["show", sid, *data]) == 0
+        out = capsys.readouterr().out
+        assert "private-input" not in out and "not allowed" not in out
+        assert json.loads(out)["last_turn"]["model_attempts"] == 2
+        assert path.read_bytes() == original
 
 
 def test_cli_assembles_single_task(tmp_path, monkeypatch, capsys):
@@ -45,7 +98,7 @@ def test_cli_assembles_single_task(tmp_path, monkeypatch, capsys):
             seen.append("closed")
 
     monkeypatch.setattr("minicodeagent.cli.LLMClient", FakeClient)
-    assert main(["--workspace", str(tmp_path), "--message", "Say hello"]) == 0
+    assert main(["--workspace", str(tmp_path), "--task-mode", "inspect", "--message", "Say hello"]) == 0
     output = capsys.readouterr()
     assert "Hello" in output.out and "[completed] model_stop" in output.out
     assert "secret-key-example" not in output.out + output.err
@@ -138,7 +191,7 @@ def test_resume_and_fork_commands_use_persisted_history(tmp_path, monkeypatch, c
             pass
 
     monkeypatch.setattr("minicodeagent.cli.LLMClient", FakeClient)
-    assert main(["resume", str(source_id), *options, "--message", "Persist this"]) == 0
+    assert main(["resume", str(source_id), *options, "--task-mode", "inspect", "--message", "Persist this"]) == 0
     assert "[completed] model_stop" in capsys.readouterr().out
     assert messages[-1] == "Persist this"
     with service.open(source_id) as parent:
@@ -153,6 +206,24 @@ def test_resume_and_fork_commands_use_persisted_history(tmp_path, monkeypatch, c
     with service.open(child_id) as child:
         assert child.state.metadata.parent_session_id == source_id
         assert child.state.current_turn.finished.reason == "model_stop"
+
+
+def test_resume_missing_key_leaves_open_turn_intact(tmp_path, monkeypatch, capsys):
+    from uuid import uuid4
+    from minicodeagent.context.events import UserMessagePayload
+
+    data = tmp_path / "data"
+    with cli.SessionService(JsonlEventStore(data)).create(tmp_path) as session:
+        sid = str(session.session_id)
+        session.writer.append("user_message", UserMessagePayload(turn_id=uuid4(), content="original"))
+    path = data / "sessions" / f"{sid}.jsonl"
+    original = path.read_bytes()
+    monkeypatch.delenv("MINICODEAGENT_API_KEY", raising=False)
+    assert main(["resume", sid, "--data-root", str(data), "--message", "next"]) == 2
+    assert "MINICODEAGENT_API_KEY" in capsys.readouterr().err
+    assert path.read_bytes() == original
+    assert main(["show", sid, "--data-root", str(data)]) == 0
+    assert json.loads(capsys.readouterr().out)["last_turn"]["status"] == "open"
 
 
 def test_resume_refuses_pending_without_interactive_confirmation(tmp_path, monkeypatch, capsys):
@@ -180,7 +251,7 @@ def test_resume_refuses_pending_without_interactive_confirmation(tmp_path, monke
 
     monkeypatch.setattr("minicodeagent.cli.LLMClient", unexpected_client)
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
-    assert main(["resume", str(session_id), "--data-root", str(data_root), "--message", "next"]) == 2
+    assert main(["resume", str(session_id), "--data-root", str(data_root), "--task-mode", "inspect", "--message", "next"]) == 2
     assert "unknown" in capsys.readouterr().err.lower()
     assert path.read_bytes() == original
 
@@ -290,7 +361,7 @@ def test_persistent_cli_project_memory_errors_stop_before_observation_and_reques
     )
     monkeypatch.setattr(cli, "discover_python_environment", probe)
     monkeypatch.setattr(cli, "LLMClient", lambda _settings: client)
-    result = main([*resume, "--python", str(missing_python), "--message", "Inspect the project"])
+    result = main([*resume, "--python", str(missing_python), "--task-mode", "inspect", "--message", "Inspect the project"])
     output = capsys.readouterr()
 
     if diagnostic is not None:
@@ -366,7 +437,7 @@ def test_persistent_cli_records_real_timeout_before_model_followup(
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr("builtins.input", approve)
     monkeypatch.setattr(cli, "LLMClient", lambda _settings: SimpleNamespace(complete=respond, close=lambda: None))
-    assert main([*resume, "--python", sys.executable, "--message", "Run the check"]) == 0
+    assert main([*resume, "--python", sys.executable, "--task-mode", "inspect", "--message", "Run the check"]) == 0
     assert "[completed] model_stop" in capsys.readouterr().out
     assert len(requests) == len(approvals) == 2
     assert approvals[0][0] == str(workspace.resolve())

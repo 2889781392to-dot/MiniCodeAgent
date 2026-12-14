@@ -106,7 +106,7 @@ def test_cli_exposes_explicit_external_path_and_project_memory(tmp_path, monkeyp
 
     monkeypatch.setattr(cli, "confirm_command", approve)
     monkeypatch.setattr(python_environment, "execute_command", execute)
-    argv = ["--workspace", str(workspace), "--python", str(selected), "--message", "task"]
+    argv = ["--workspace", str(workspace), "--python", str(selected), "--task-mode", "inspect", "--message", "task"]
     assert cli.main(argv) == 0
 
     assert len(confirmations) == len(requests) == 1
@@ -160,9 +160,9 @@ def test_resume_override_and_forks_follow_effective_workspace(tmp_path, monkeypa
     monkeypatch.setattr(subprocess, "Popen", spawn)
     assert cli.main(["new", "--data-root", str(data_root), "--workspace", str(original)]) == 0
     parent_id = UUID(capsys.readouterr().out.strip())
-    assert resume(data_root, parent_id, "--message", "original task") == 0
+    assert resume(data_root, parent_id, "--task-mode", "inspect", "--message", "original task") == 0
     output = capsys.readouterr().err
-    assert resume(data_root, parent_id, "--workspace", str(other), "--message", "temporary") == 0
+    assert resume(data_root, parent_id, "--workspace", str(other), "--task-mode", "inspect", "--message", "temporary") == 0
     override_output = capsys.readouterr().err
     assert "Project Memory is paused" in override_output
     output += override_output
@@ -192,9 +192,9 @@ def test_resume_override_and_forks_follow_effective_workspace(tmp_path, monkeypa
     ids = [event.event_id for history in histories for event in history]
     assert len(ids) == len(set(ids))
 
-    assert resume(data_root, default_fork, "--message", "shared") == 0
+    assert resume(data_root, default_fork, "--task-mode", "inspect", "--message", "shared") == 0
     output += capsys.readouterr().err
-    assert resume(data_root, override_fork, "--python", interpreter, "--message", "branch") == 0
+    assert resume(data_root, override_fork, "--python", interpreter, "--task-mode", "inspect", "--message", "branch") == 0
     output += capsys.readouterr().err
 
     roots = (original, other, original, other)
@@ -238,7 +238,7 @@ def test_denied_noninteractive_probe_keeps_task_running_without_spawn(tmp_path, 
 
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
     monkeypatch.setattr(subprocess, "Popen", unexpected_spawn)
-    assert cli.main(["--workspace", str(tmp_path), "--message", "task"]) == 0
+    assert cli.main(["--workspace", str(tmp_path), "--task-mode", "inspect", "--message", "task"]) == 0
     received = observation(requests[0])
     assert received["source"] == "runtime_fallback"
     assert received["python_executable"] == str(Path(sys.executable).absolute())
@@ -357,9 +357,11 @@ def test_repl_real_pytest_uses_selected_argv_and_only_one_probe(tmp_path, monkey
     monkeypatch.setattr("builtins.input", lambda _prompt: next(tasks))
     monkeypatch.setattr(cli, "confirm_command", approve)
     monkeypatch.setattr(subprocess, "Popen", spawn)
-    assert cli.main(["--workspace", str(workspace), "--python", str(python)]) == 0
+    assert cli.main(["--workspace", str(workspace), "--python", str(python), "--task-mode", "inspect"]) == 0
     assert len(requests) == 4 and requests[0] == requests[1]
     assert len(approvals) == len(spawns) == 2
     assert spawns == approvals
     assert approvals[0][0][:4] == (str(python), "-I", "-B", "-c")
-    assert approvals[1] == (tuple(pytest_argv), workspace.resolve())
+    assert approvals[1][0][:-1] == tuple(pytest_argv)
+    assert approvals[1][0][-1].startswith("--junitxml=")
+    assert approvals[1][1] == workspace.resolve()

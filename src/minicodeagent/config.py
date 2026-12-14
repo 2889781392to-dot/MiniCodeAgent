@@ -56,7 +56,7 @@ class Settings(ProtocolModel):
         thinking = environ.get(_THINKING_ENV) or None
         if thinking is not None and thinking != "disabled":
             raise ValueError(
-                f"{_THINKING_ENV} only supports 'disabled' in V0.1. "
+                f"{_THINKING_ENV} only supports 'disabled'. "
                 "Leave it unset for a generic OpenAI-compatible endpoint."
             )
 

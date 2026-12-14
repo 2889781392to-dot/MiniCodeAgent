@@ -1,130 +1,165 @@
 # MiniCodeAgent
 
-MiniCodeAgent 是一个面向本地 Python 项目的轻量 Coding Agent。它通过 OpenAI-compatible Chat Completions 读取和修改代码，经确认执行命令，并把工具结果回填给模型。JSONL 记录让一次会话可以回放、恢复和分叉。
+MiniCodeAgent 是用 Python 实现的本地编程助手。它通过原生 Tool Calling 阅读项目、提出修改并运行测试。你可以在写入前查看 Diff，逐次批准命令，事后从 JSONL 会话核对执行结果。
 
-## 核心能力
+**第一次使用**可以直接跑[离线演示](#demo)，无需 API Key。想了解它如何处理失败，可以从[一次失败到修复的调用链](ARCHITECTURE.md#源码导读)开始。
 
-- 同步 Agent Loop 与原生 Tool Calling，支持六种文件和命令工具。
-- 基于 Pydantic 的工具参数校验，以及文件工具的 Workspace 路径边界。
-- 持久化会话通过 JSONL Event Store 保存模型尝试、工具结果和轮次终态。
-- L1～L4 上下文管理，以及有界请求、工具执行和异常恢复。
-- Project Memory 读取工作区根的 `AGENTS.md`，将项目约定作为模型上下文。
-- Python Environment Discovery 识别项目解释器，并在用户确认后探测 Python 版本与 pytest 是否可用。
+## Installation & Quick Start
 
-```mermaid
-flowchart LR
-    CLI["CLI / Session"] --> Agent["Agent Loop"]
-    Agent --> LLM["OpenAI-compatible SDK"]
-    Agent --> Tools["Tool Registry"]
-    Tools --> Workspace["Workspace / command approval"]
-    Agent --> Events["Event history (memory / JSONL session)"]
-    Events --> Context["Replay / Context Projection"]
-    Context --> Agent
-```
-
-## 安装与快速开始
-
-使用 Python 3.11+，在项目根运行 `python -m venv .venv`。PowerShell 用 `.venv\Scripts\Activate.ps1` 激活，POSIX shell 用 `source .venv/bin/activate`。激活后运行以下命令。
+需要 Python 3.11 或更高版本。在仓库根目录创建并激活虚拟环境。
 
 ```sh
-python -m pip install -e '.[test]'
+python -m venv .venv
+# Bash / zsh
+source .venv/bin/activate
+# PowerShell 用户改用 .\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[test]"
 python -m minicodeagent --help
 ```
 
-帮助、会话创建和测试可以离线运行。
+安装后也可以用 `minicodeagent` 代替 `python -m minicodeagent`。
 
-## 模型配置
+## Demo
 
-模型任务读取当前 Shell 的环境变量。[`.env.example`](.env.example) 只列出配置项，程序不会自动加载 `.env`。
+### 用真实模型的改动修复一个 Go 函数
 
-**PowerShell**
+历史运行中，模型写的函数把 `my` 转成了 `myay`。收到两条失败断言后，模型修改了扫描辅音前缀的循环，保留测试，重新运行后通过了独立验收。
 
-```powershell
-$env:MINICODEAGENT_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host '模型 API Key' -AsSecureString)).Password
-$env:MINICODEAGENT_MODEL = Read-Host '模型 ID'
-$env:MINICODEAGENT_BASE_URL = Read-Host '兼容 API Base URL（使用默认端点时直接回车）'
+```diff
+- for cons < n && !isVowel(lower[cons]) {
++ for cons < n && !isVowel(lower[cons]) && !(lower[cons] == 'y' && cons > 0) {
 ```
+
+```sh
+python examples/replay_repair.py
+```
+
+[这段回放](examples/replay_repair.py)需要 Go 1.18+。它在临时小项目里复现 `my` 和 `rhythm` 两个错误，通过工具注册表应用模型原始编辑，再用同一组测试检查修复和 `yellow` 对照。运行时不请求模型。示例只摘取相关逻辑，不含独立验收集。
+
+### 只用 Python 体验完整循环
+
+```sh
+python examples/repair_demo.py
+```
+
+[示例](examples/bugfix/README.md)中的函数始终返回 0。脚本模拟模型决策，实际读写临时副本、运行 Pytest、校验完成条件并回放会话。它只批准演示内预设的编辑与测试，结束时清理临时目录。
+
+```text
+1. Pytest caught the bug: assert 0 == 6
+2. Edit preview (temporary copy only)
+-'    return 0\n'
++'    return sum(n for n in values if n % 2 == 0)\n'
+3. Final pytest: 2 passed | gate: completed
+4. JSONL replay: 20 events, 0 pending calls
+```
+
+## 配置模型
+
+使用支持 Chat Completions 和原生工具调用的非思考模型。下面以 DeepSeek 为例。[.env.example](.env.example) 仅作参考，程序不会读取 `.env`。未设置 Base URL 时默认连接 OpenAI。
 
 **Bash**
 
 ```bash
-read -rsp '模型 API Key: ' MINICODEAGENT_API_KEY
-printf '\n'
-read -rp '模型 ID: ' MINICODEAGENT_MODEL
-read -rp '兼容 API Base URL（使用默认端点时直接回车）: ' MINICODEAGENT_BASE_URL
-export MINICODEAGENT_API_KEY MINICODEAGENT_MODEL MINICODEAGENT_BASE_URL
+read -rsp 'API key: ' MINICODEAGENT_API_KEY && echo
+export MINICODEAGENT_API_KEY
+export MINICODEAGENT_MODEL=deepseek-flash
+export MINICODEAGENT_BASE_URL=https://api.deepseek.com
+export MINICODEAGENT_DEEPSEEK_THINKING=disabled
+python -m minicodeagent doctor
 ```
 
-Base URL 留空时使用 `https://api.openai.com/v1`。使用其他 OpenAI-compatible 服务时输入其 Base URL 和模型 ID。
+**PowerShell 7**
 
-## CLI
+```powershell
+$env:MINICODEAGENT_API_KEY = Read-Host "API key" -MaskInput
+$env:MINICODEAGENT_MODEL = "deepseek-flash"
+$env:MINICODEAGENT_BASE_URL = "https://api.deepseek.com"
+$env:MINICODEAGENT_DEEPSEEK_THINKING = "disabled"
+python -m minicodeagent doctor
+```
 
-从项目根复制修复示例，避免修改仓库里的演示原件。
+`doctor` 只检查本地配置，不验证远端凭据。连接其他服务时移除 DeepSeek 专用变量。以下任务命令会把模型可见的内容发给配置的服务，可能产生费用。请使用不含秘密的工作副本。
+
+## 使用
 
 ```sh
+# 只向模型提供列目录、读取和字面搜索工具
+python -m minicodeagent --workspace examples/bugfix --read-only --message "解释测试失败的原因"
+
+# 复制到新目录，目录已存在时请换名
 python -c "import shutil; shutil.copytree('examples/bugfix', '.mca-work/bugfix')"
+python -m minicodeagent --workspace .mca-work/bugfix --skill verify-public-contract --message "修复 total_even，保留原测试并复验"
 ```
 
-如果 `.mca-work/bugfix` 已存在，请换一个新的目标目录（如 `.mca-work/bugfix-2`），并在后续命令中使用同一路径。
+- 普通运行只保留内存历史。省略 `--message` 进入交互模式，输入 `/exit` 退出。
+- 默认编辑模式要求有效改动。若存在可见 Pytest，需要当前修订的验证收据。没有适用测试时可能以 `unverified` 结束。只需分析时使用 `--read-only`。`--task-mode inspect` 只改变完成判定，仍允许申请编辑和命令。
+- 修改先显示完整 Diff 与前后哈希。命令显示工作目录、参数和超时。默认拒绝，无交互终端不会自动批准。获批命令以当前用户权限运行，普通 CLI 不提供操作系统沙箱。
+- 项目根的 `AGENTS.md` 提供项目约定。Python 环境探测需要单独批准，可用 `--python` 指定绝对路径。内置[公开契约技能](src/minicodeagent/skills/verify-public-contract/SKILL.md)仅在显式选择的调用中生效。
 
-普通运行把对话保存在进程内。`--message` 执行一次任务，省略它则进入交互模式。退出后，普通运行的对话不会出现在会话列表中。
+## 持久会话
 
-```sh
-python -m minicodeagent --workspace .mca-work/bugfix --message "定位失败测试，修复实现并运行回归"
-```
-
-命令执行前，CLI 展示实际 cwd 与 argv，并请求单次确认。获批命令使用当前 OS 账户的权限。[示例说明](examples/bugfix/README.md)
-
-## Session Resume 和 Fork
-
-需要跨进程继续任务时，先用 `new` 创建会话，再用 `resume --message` 在同一会话中执行任务。此路径会把事件写入指定数据目录。
-
-**PowerShell**
-
-```powershell
-$session = python -m minicodeagent new --workspace .mca-work/bugfix --data-root .mca-sessions
-python -m minicodeagent resume $session --data-root .mca-sessions --message "定位失败测试，修复实现并运行回归"
-python -m minicodeagent list --data-root .mca-sessions
-python -m minicodeagent fork $session --data-root .mca-sessions
-```
-
-**Bash**
+以下例子使用 Bash。PowerShell 中将第一行改成 `$sid = python -m minicodeagent new --workspace .mca-work/bugfix --title totals`。
 
 ```bash
-session=$(python -m minicodeagent new --workspace .mca-work/bugfix --data-root .mca-sessions)
-python -m minicodeagent resume "$session" --data-root .mca-sessions --message "定位失败测试，修复实现并运行回归"
-python -m minicodeagent list --data-root .mca-sessions
-python -m minicodeagent fork "$session" --data-root .mca-sessions
+sid=$(python -m minicodeagent new --workspace .mca-work/bugfix --title totals)
+python -m minicodeagent resume "$sid" --read-only --message "检查当前代码和测试"
+python -m minicodeagent show "$sid"
+python -m minicodeagent list
+python -m minicodeagent fork "$sid" --title alternative
 ```
 
-`resume --continue` 用于恢复未完成的轮次，并继承剩余请求额度。工具结局不明时，先核对副作用再确认记录。Fork 默认共享工作区，可用 `--workspace` 指向另一已准备好的目录。
+`show` 不调用模型，只显示日志中的最后一轮及未结算操作。它不会重新检查磁盘。Fork 复制历史，默认共享工作区。需要独立文件时先复制目录并指定 `--workspace`。中断后先检查副作用，再用 `resume "$sid" --continue` 续接打开的轮次，按需再次传入只读或技能选项。默认会话目录为 `~/.minicodeagent`，请勿公开原始日志。
 
-## Context Management
+查看 `last_turn.local_test_edits` 可以发现本轮通过文件工具创建或修改的疑似测试文件。结合 `verified_revision` 检查验证针对哪个修订。测试文件名无法证明该用例实际执行，Agent 自己写的期望也可能有误。
 
-以下命令适用于上下文窗口为 32,768 tokens 的模型。使用其他模型时，请按服务商为实际模型公布的窗口调整第一个数值。
+## 运行机制
+
+```mermaid
+flowchart LR
+    U[CLI / Session] --> A[AgentLoop]
+    A --> C[ContextBuilder + 可选压缩]
+    C --> M[Chat Completions]
+    M -->|工具调用| T[ToolRegistry]
+    T -->|写入或命令| P[Diff / 单次批准]
+    T -->|读取| W[Workspace]
+    P --> W
+    W --> E[工具回执与文件指纹]
+    E --> A
+    M -->|请求结束| G[编辑完成门禁]
+    E --> G
+    G -->|证据不足且仍有额度| A
+    G -->|终态| U
+    A --> J[内存或 JSONL 事件]
+    J --> C
+```
+
+长会话可显式启用分层压缩。L1 整理空白，L2 提取工具证据，L3 压缩历史前缀，L4 按需调用模型生成结构化摘要。持久会话可加 `--archive-context` 保存原文，允许按受限引用检索。
 
 ```sh
-python -m minicodeagent --workspace .mca-work/bugfix --compact-context 32768 2048 --message "检查示例的回归测试"
+python -m minicodeagent --workspace examples/bugfix --read-only --compact-context 32768 4096 --measure-context --message "梳理公开接口"
 ```
 
-`--compact-context WINDOW OUTPUT_RESERVE` 启用 L1～L4。运行时使用启发式 Token 估算，服务商的实际计数可能不同。`OUTPUT_RESERVE` 从本地输入预算中预留输出空间，主请求的 SDK `max_tokens` 不由此参数设置。[分层处理与恢复](ARCHITECTURE.md)
+请按模型调整窗口。第二个数是本地输出预留，不设置服务商的生成上限。Token 估算与服务商 usage 分开记录。
 
-## 测试与目录
+## 版本与评测
+
+两次历史运行使用相同的 140 道 Aider Polyglot 任务，覆盖六种语言。Harbor 在独立环境验收，每题只计首次结果，评分不可用的题仍在总分母内。
+
+| 版本 | 独立通过 / 计划 | 有效判分 | 评分不可用 |
+| --- | ---: | ---: | ---: |
+| 历史基线 · v3-broker-2 | 86/140（61.43%） | 124 | 16 |
+| job-rc1 · v3-broker-4 | 73/140（52.14%） | 121 | 19 |
+| job-rc2 · 工程候选 | 未复测 | — | — |
+
+两轮都是单次采样，执行环境及工具反馈也有变化，无法从分差推断某一改动的效果。当前候选保留安装、会话恢复及验证修复，默认不开启 Skill。独立评测部署和私有运行记录不包含在这个 CLI 包里。
+
+## 测试和源码
 
 ```sh
 python -m pytest -q
+python -m pytest -q tests/test_execution_controls.py tests/test_cross_process_resume.py
 ```
 
-测试使用临时工作区和 Fake SDK，覆盖 Agent Loop、工具、会话与上下文恢复。
+[核心循环](src/minicodeagent/agent.py) · [工具和权限](src/minicodeagent/tools/) · [执行证据](src/minicodeagent/execution/) · [上下文](src/minicodeagent/context/) · [会话](src/minicodeagent/session/) · [测试](tests/) · [架构与限制](ARCHITECTURE.md)
 
-| 路径 | 内容 |
-| --- | --- |
-| `src/minicodeagent/` | CLI、运行时、工具、事件与上下文 |
-| `tests/` | 单元与集成回归 |
-| `examples/bugfix/` | 小型修复示例 |
-
-## 来源与许可
-
-感谢 [FirstCoder](https://github.com/KomorGiaoGiao/FirstCoder) 提供架构研究参考。 [第三方声明和许可](THIRD_PARTY_NOTICES.md)
-
-MiniCodeAgent 自身的项目许可证待维护者确认。
+项目借鉴 FirstCoder 的执行证据、工具事务和会话设计。参见[来源与第三方许可](THIRD_PARTY_NOTICES.md)。

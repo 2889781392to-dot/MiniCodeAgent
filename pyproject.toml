@@ -13,14 +13,20 @@ dependencies = [
     "pydantic>=2,<3",
 ]
 
-[project.optional-dependencies]
-test = ["pytest>=8,<10"]
+[project.scripts]
+minicodeagent = "minicodeagent.__main__:main"
 
 [project.urls]
 Homepage = "https://github.com/2889781392to-dot/MiniCodeAgent"
 
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"minicodeagent.skills" = ["*/SKILL.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

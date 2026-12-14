@@ -130,7 +130,7 @@ def history_session(tmp_path, monkeypatch):
 
     monkeypatch.setattr(agent, "ContextWindowManager", layers_through_l2)
     log = store.root / "sessions" / f"{session_id}.jsonl"
-    args = ["resume", str(session_id), "--data-root", str(store.root), "--message", LATEST]
+    args = ["resume", str(session_id), "--data-root", str(store.root), "--task-mode", "inspect", "--message", LATEST]
     return store, session_id, log, args, (old_user_seq, *old_seqs), (*old_calls, unread, unknown, recent)
 
 

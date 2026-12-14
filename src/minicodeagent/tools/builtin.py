@@ -1,6 +1,7 @@
 """The six V0.1 workspace tools."""
 
 import os
+from hashlib import sha256
 from itertools import islice
 from typing import Annotated
 from uuid import UUID
@@ -97,7 +98,9 @@ def list_files(args: ListFilesArgs, workspace: Workspace, call_id: UUID) -> Tool
 
 
 def read_file(args: ReadFileArgs, workspace: Workspace, call_id: UUID) -> ToolResult:
-    text = _read_text(workspace, args.path)
+    source = workspace.resolve_path(args.path, expect="file")
+    text = _read_text(workspace, str(source))
+    path = workspace.relative_path(source)
     lines = text.splitlines()
     end = args.start_line - 1 + args.line_count
     next_line = end + 1 if end < len(lines) else None
@@ -111,7 +114,16 @@ def read_file(args: ReadFileArgs, workspace: Workspace, call_id: UUID) -> ToolRe
         page += "\n[File contains CRLF line endings. Match them literally when editing.]"
     return ToolResult(
         call_id=call_id, status="ok", output=page,
-        details={"next_start_line": next_line, "total_lines": len(lines)},
+        details={
+            "next_start_line": next_line, "total_lines": len(lines),
+            "path": path,
+            "source_observation": {
+                "kind": "read_file", "path": path, "start": args.start_line,
+                "end": min(end, len(lines)), "revision": sha256(text.encode("utf8")).hexdigest(),
+                "shown_sha256": sha256(page.encode("utf8")).hexdigest(),
+            },
+            "full_file": args.start_line == 1 and next_line is None and all(len(line) <= MAX_LINE_CHARS for line in lines),
+        },
     )
 
 
@@ -176,7 +188,9 @@ def edit_file(args: EditFileArgs, workspace: Workspace, call_id: UUID) -> ToolRe
     return ToolResult(call_id=call_id, status="ok", output=f"Edited {path}.", details={"path": path})
 
 
-def register_builtin_tools(registry: ToolRegistry, *, confirm_command: CommandConfirmation) -> None:
+def register_builtin_tools(
+    registry: ToolRegistry, *, confirm_command: CommandConfirmation, read_only: bool = False,
+) -> None:
     def run_command(args: RunCommandArgs, workspace: Workspace, call_id: UUID) -> ToolResult:
         if not args.argv[0].strip() or any("\0" in value for value in args.argv):
             raise ToolFailure("argv must name an executable and contain no null characters.")
@@ -191,4 +205,6 @@ def register_builtin_tools(registry: ToolRegistry, *, confirm_command: CommandCo
         ToolDefinition("edit_file", "Replace old_text at its single exact occurrence in a file.", EditFileArgs, edit_file),
         ToolDefinition("run_command", "Run argv in a workspace directory after user confirmation.", RunCommandArgs, run_command),
     ):
+        if read_only and definition.name not in {"list_files", "read_file", "search_code"}:
+            continue
         registry.register(definition)

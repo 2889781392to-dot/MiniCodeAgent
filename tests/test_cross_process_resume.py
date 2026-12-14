@@ -56,12 +56,12 @@ class FakeModel:
         pass
 
 execute = ToolRegistry.execute
-def track_dispatch(self, call, workspace):
+def track_dispatch(self, call, workspace, **dispatch_context):
     if call.provider_call_id == options["crash_before"]:
         os._exit(73)
     assert call.provider_call_id in options["dispatch"], "Unexpected tool dispatch"
     record(dispatched=call.model_dump(mode="json"))
-    return execute(self, call, workspace)
+    return execute(self, call, workspace, **dispatch_context)
 
 if options["provider_limit"] is not None:
     read_settings = cli.Settings.from_env
@@ -137,7 +137,7 @@ def test_resume_in_another_process_reads_saved_tool_history_and_starts_new_turn(
     note = workspace / "note.txt"
     note.write_text("prior tool evidence", encoding="utf-8")
     result, first = _run_cli(
-        tmp_path, [*resume, "--message", "Read the note."], journal=journal,
+        tmp_path, [*resume, "--task-mode", "inspect", "--message", "Read the note."], journal=journal,
         trace=tmp_path / "first.jsonl", stdin="yes\n",
         replies=[[["initial-read", "read_file", {"path": note.name}]], "Read the note."],
         dispatch=["initial-read"],
@@ -153,7 +153,7 @@ def test_resume_in_another_process_reads_saved_tool_history_and_starts_new_turn(
     assert journal.read_bytes() == original
 
     result, (second,) = _run_cli(
-        tmp_path, [*resume, "--message", "Recall the note."], journal=journal,
+        tmp_path, [*resume, "--task-mode", "inspect", "--message", "Recall the note."], journal=journal,
         trace=tmp_path / "second.jsonl", stdin="yes\n", replies=["Recalled the note."],
     )
     assert "[completed] model_stop" in result.stdout
@@ -185,8 +185,8 @@ def test_cross_process_resume_settles_unknown_in_order_and_keeps_request_budget(
         ["pending-second", "write_file", {"path": "second.txt", "content": "Must not execute."}],
     ]
     _, initial = _run_cli(
-        tmp_path, [*resume, "--message", "Write the fixture."], code=73, journal=journal,
-        trace=tmp_path / "abrupt.jsonl", stdin="yes\n", provider_limit=3,
+        tmp_path, [*resume, "--task-mode", "inspect", "--message", "Write the fixture."], code=73, journal=journal,
+        trace=tmp_path / "abrupt.jsonl", stdin="yes\nyes\n", provider_limit=3,
         replies=[None, writes], dispatch=["already-saved"], crash_before="pending-first",
     )
     starts = [entry["started"]["payload"] for entry in initial if "started" in entry]

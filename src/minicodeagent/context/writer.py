@@ -6,6 +6,7 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from .events import ConversationHistory, EventPayload, EventType, SessionEvent, inspect_history
+from .store import JsonlEventSink
 
 
 class EventSink(Protocol):
@@ -42,6 +43,10 @@ class SessionEventWriter:
         self.session_id = session_id or uuid4()
         self._sink = sink if sink is not None else MemoryEventSink()
         self._on_event = on_event
+
+    @property
+    def holds_log_lease(self) -> bool:
+        return isinstance(self._sink, JsonlEventSink) and self._sink.lease_held
 
     @property
     def history(self) -> ConversationHistory:

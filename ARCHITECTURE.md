@@ -1,17 +1,99 @@
-# 架构
+# MiniCodeAgent 架构
 
-## 轮次执行
+## 源码导读
 
-[CLI](src/minicodeagent/cli.py) 构造 Workspace、配置与确认函数，将输入交给 [AgentLoop](src/minicodeagent/agent.py)。启用上下文管理后，[ContextWindowManager](src/minicodeagent/context/manager.py) 可在主请求前调整模型可见视图。持久会话先登记主请求，再由 [LLMClient](src/minicodeagent/llm.py) 发送。普通运行在进程内维护对话历史。已接纳的工具批次经 [Registry](src/minicodeagent/tools/registry.py) 校验，结果按调用 ID 写入历史。下一次请求可消费这些结果。
+运行 `python examples/repair_demo.py`，按下表在一次真实的测试失败和修复中跟踪调用。只有模型决策使用脚本。
 
-模型尝试、工具批次和批内调用分别限额。瞬态失败可按预算重试，启用上下文管理时，明确的窗口拒绝可触发一次上下文收紧。文件工具由 [Workspace](src/minicodeagent/workspace.py) 校验路径。命令采用实际 argv 和 cwd，等待单次批准，再按宿主账户权限执行。
+| 断点 | 要看什么 | 为什么重要 |
+| --- | --- | --- |
+| [AgentLoop._run 与 _request](src/minicodeagent/agent.py) | 持久会话先登记请求，回复与工具结果按 ID 配对 | 已登记、已收到回复、已执行是三个不同状态。 |
+| [ToolRegistry.execute](src/minicodeagent/tools/registry.py) → [RuntimeTools._mutation](src/minicodeagent/tools/runtime.py) | 参数、路径、前像、Diff 和批准收据 | 如果批准期间用户改了文件，旧批准失效。 |
+| [RuntimeTools._execute_command](src/minicodeagent/tools/runtime.py) → [pytest_checks](src/minicodeagent/execution/evidence.py) | 命令进程、退出状态、JUnit 和工作区指纹 | 打印一句通过、全部跳过或没有收据，都不足以验证编辑。 |
+| [gate_evidence](src/minicodeagent/execution/evidence.py) → [check_completion](src/minicodeagent/execution/gate.py) | 修改后清空旧通过集合，保留本轮失败断言身份 | 跑通另一个用例不会解决原失败。修复后可跑完整套件或重新覆盖失败用例。 |
+| [SessionReplay.replay](src/minicodeagent/context/replay.py) | 历史事实、当前轮次、待结算调用 | 可以在不调用模型、不重放副作用的前提下检查状态。 |
 
-## 会话和副作用
+### 从一次真实编辑读懂证据边界
 
-[JsonlEventStore](src/minicodeagent/context/store.py) 在会话写租约内追加结构化事件。[SessionReducer](src/minicodeagent/context/replay.py) 从事件恢复轮次、请求计数与压缩视图。回放本身只重建状态，外部动作的执行情况要以回执和现场证据核对。
+在 [Go 回放](examples/replay_repair.py) 中，先看 `check()` 如何核对两条失败信息，再看 `ToolRegistry.execute` 如何限制文件编辑。最后检查测试字节未变并重跑同一命令。这里的 Go 命令由演示脚本直接运行，只有编辑经过注册表。要跟踪模型请求、审批、命令、门禁和持久化的完整路径，请用 [Python 演示](examples/repair_demo.py)。
 
-[SessionService](src/minicodeagent/session/service.py) 管理创建、打开、Resume 和 Fork。缺少工具回执时，先核对未知副作用，再确认恢复记录。原调用 ID 保留。Fork 写入独立子日志，可绑定原工作区或另一目录。
+在 [CLI 的 _show_session](src/minicodeagent/cli.py) 中，`local_test_edits` 依据当前轮已确认的文件写入及前像，按常见路径标出新建和修改。新建后再次修改仍归为新建。它不覆盖命令内部写入、内嵌用例或所有命名惯例，也不参与门禁。可以对照 [执行回归](tests/test_execution_controls.py) 查看拒绝写入、用例身份和修订变化。
 
-## 上下文
+### 面试演示的三个追问
 
-[ContextBuilder](src/minicodeagent/context/builder.py) 构造模型投影。[预算与压缩实现](src/minicodeagent/context/) 根据显式窗口选择清理旧文本、提取已消费工具结果、归档历史前缀或生成交接摘要。候选须通过保护边界及相应证据校验。新用户目标和关键工具事务保持可见。有效压缩以事件提交，原始事件用于回放及追溯。
+1. **工具调用为何不直接重放？** 命令可能已经写入文件，进程却在结果落盘前中断。先检查 `show`，人工核对未知副作用，再决定如何恢复。新消息缺少模型配置时，不会提前关闭未结束轮次。
+2. **怎样避免反复套用失败补丁？** 修改策略指纹和文件前像共同决定是否重复。成功修改、确认验证或出现未知副作用后结束旧的匹配窗口。这个判断只覆盖已观测的重复操作，无法推断任意两种算法语义相同。
+3. **绿灯能说明什么？** 普通编辑门禁使用工作目录、JUnit 文件字段（若有）、类名和用例名的摘要识别失败断言。跳过用例不能清除失败。身份相同无法证明断言语义没变，旧日志也无法补造用例身份。自建测试始终需要对照公开规格复核，外部独立验收负责判断最终行为。
+
+## 产品运行时
+
+| 组件 | 主要职责 |
+| --- | --- |
+| [CLI](src/minicodeagent/cli.py) | 参数、项目、Python 探测、模型设置、单次操作确认及 Session。 |
+| [Agent Loop](src/minicodeagent/agent.py) | 管理单个用户轮次、请求预算、模型回复、工具批次和终态。 |
+| [LLM 适配器](src/minicodeagent/llm.py) | 建立主请求与摘要 payload，解析回复、usage 和模型错误。 |
+| [Registry](src/minicodeagent/tools/registry.py) 与 [Workspace](src/minicodeagent/workspace.py) | 工具 Schema、参数验证、固定的批次定义、根内文件路径和执行结果。 |
+| [Event Store](src/minicodeagent/context/store.py) 和 [Session](src/minicodeagent/session/service.py) | JSONL、排他租约、会话打开和恢复、分叉。 |
+| [Context Builder](src/minicodeagent/context/builder.py) 与 [管理器](src/minicodeagent/context/manager.py) | 构造模型可见历史、测量、选择和验证压缩视图。 |
+
+### 执行顺序
+
+1. `AgentLoop.run_turn` 或 `continue_turn` 绑定当前轮次。读取一次项目资料，准备系统消息及 tool schema。
+2. `ContextWindowManager.prepare` 构造模型可见投影。已接受的压缩候选先入事件。
+3. 在持久会话中，`AgentLoop._request` 先保存主请求尝试登记，再调用模型。普通运行在进程内维护对话历史。瞬态错误按剩余预算重试。启用上下文管理时，明确的窗口拒绝允许一次合法压缩后再发。
+4. 保存模型回复并记录已消费结果。工具批次准入检查本轮能否处理完整批次并发送后续请求。每个工具按其 ID 保存执行状态，失败继续以结构化回执进入历史。
+5. 编辑轮收到自然结束回复后，根据 [执行证据](src/minicodeagent/execution/evidence.py) 和 [完成门禁](src/minicodeagent/execution/gate.py) 核对实际改动和当前版本的验证。缺证据时最多发送一次有预算的继续反馈。会话恢复沿用已用额度和已保存的门禁状态。
+6. 达到停止条件时保存轮次终态。默认每轮主模型尝试 12 次，工具批次 8 次，每批 8 个调用。CLI 参数可明确调整。
+
+内部 `ToolCall` UUID 区别于服务商 ID。`ChatRequest`、`ModelReply`、`ToolResult` 与 `SessionEvent` 是主要合同。 [协议](src/minicodeagent/protocol.py) · [事件 Schema](src/minicodeagent/context/events.py)
+
+## 持久化及恢复
+
+`JsonlEventStore` 校验会话身份、递增序号和事件结构。排他租约限定同一会话的写入者。`SessionReplay` 与 `SessionReducer` 从记录重建已知事实、计数和压缩视图。目录索引提供派生状态，原 JSONL 为审计依据。
+
+请求登记、服务商收据、工具结果分别表明不同阶段。登记成功之后的异常可能留下未知发送或未知副作用。Resume 对未知工具需要确认后用原调用 ID 追加 `interrupted/unknown`。已保存终态回复也可按证据补齐结束事件。Fork 写独立子日志，依赖已有合法的历史边界。
+
+## 预算和分层上下文
+
+显式窗口预算的有效输入容量为窗口的 95% 向下取整减去输出预留，高水位 85%，目标 70%。紧凑 UTF-8 JSON 启发式与服务商报告的 token 使用分别记录。测量可以独立开启。
+
+| 层 | 行为 |
+| --- | --- |
+| L1 | 对合格旧对话执行确定性的显示边缘整理。 |
+| L2 | 结构化提取已消费的旧命令和搜索结果。 |
+| L3 | 为保护边界之前的连续前缀构建有出处的归档。 |
+| L4 | 用单独的摘要预算生成并验证结构化 CodingHandoff。 |
+
+最近完整块、当前目标以及未消费、未结算或结果不确定的工具事务保留。压缩候选必须形成安全的视图、满足容量或净收益要求，再写入可回放提交。原事实事件仍可查。摘要或引证校验失败时保留此前有效投影，超出容量时给出明确预算终态。 [预算实现](src/minicodeagent/context/budget.py) · [压缩](src/minicodeagent/context/compression)
+
+持久会话显式启用 `--archive-context` 时采用第二版提交。分类器用工具名、结构化参数、读写回执和消费事实判定哪些结果仍需原样传给模型。完整的当前源码、部分读取、无法判定的命令结果和未消费工具事务受保护。L2 提取有来源的片段，L3 在工具结果位置留下带摘要指纹的引用，模型仍能对应原调用。L4 先验证目标、引证和边界，再按实际消息和工具定义重新估算容量。 [生命周期](src/minicodeagent/context/compression/lifecycle.py) · [投影选择](src/minicodeagent/context/manager.py)
+
+持久化顺序为原文和 SHA-256、可重放的压缩提交、主请求登记、SDK 派发。检索工具只解析当前 Session 已提交的归档 ID，在返回前对照原事件、调用 ID 和原文字节。重开会话按 JSONL 重建可用引用。工具响应只有在模型完整接受后才有消费记录。原文可追溯、模型实际看见某项事实、独立功能验收通过是三项分别核验的结论。 [归档存储](src/minicodeagent/context/archive.py) · [原生集成测试](tests/test_archive_context.py)
+
+## 阶段计划和结构化验证
+
+`--long-horizon` 的计划作为原生工具结果追加到 Session。项目扫描只读取受限的 Python 路径并静态解析。读取事件保存区段与文件指纹，状态重建只采纳实际回执。模型选择显式测试文件或节点，Runtime 生成实际 argv，记录审批和测试文件前像，再调原有受控进程。判分仍由独立 Grader 完成。 [状态归约](src/minicodeagent/tools/horizon.py) · [测试运行](src/minicodeagent/tools/testing.py)
+
+## 安全和评测边界
+
+Workspace 的路径校验适用于文件工具。获批命令的文件与进程权限由当前 OS 账户及部署环境决定。运行时过滤模型密钥，限制捕获和进程时间，并记录工具结果。
+
+写入和编辑先展示真实 diff，确认后复核路径与前像。命令显示 argv、cwd 和超时。审批事件先入日志。提示被拒绝、无交互终端、批准后前像变更时，工具记录未启动。配置隔离身份的评测器可以把命令子进程降为独立 POSIX UID。
+
+相同文件状态下，连续两次无有效结果的同一修改策略会在第三次执行前被拒绝。指纹保留代码空白，包含规范化目标和确切修改。未启动的拒绝回执与真实工具调用配对，下一次模型请求可见原因。未知副作用也会终止旧轨迹匹配。 [有界轨迹](src/minicodeagent/execution/trajectory.py)
+
+验证证据绑定源码快照和实际 Pytest 收据，改完后旧验证不再适用。存在适用测试但未补验时得到 limited。没有发现可见 Pytest 时，已完成改动可得到 unverified。独立 Grader 负责业务正确性。
+
+`--read-only` 仅注册三个内置文件查询工具，并关闭解释器探测。历史日志和归档仍由运行时管理。只读任务也会将可见的项目材料发送给配置的模型。`--task-mode inspect` 仅选择完成策略。
+
+独立评测部署可以让可信 Broker 持有凭据，并以隔离的候选进程和 Verifier 分别执行代码和验收。该部署的网络隔离、独立工作盘和外部评分器不随普通 CLI 启动。
+
+```mermaid
+flowchart LR
+    Job["Harbor Job"] --> Agent["MiniCodeAgent Loop"]
+    Agent -->|Unix Socket| Broker["可信 Broker 与请求账本"]
+    Broker --> Provider["模型服务"]
+    Agent -->|批准的 argv| Candidate["候选 Worker"]
+    Candidate -->|清单中的文件| Artifacts["Harbor 产物快照"]
+    Artifacts --> Verifier["独立 Verifier Worker"]
+    Verifier -->|reward 与测试日志| Job
+```

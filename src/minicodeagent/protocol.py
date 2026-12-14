@@ -16,7 +16,8 @@ ToolStatus = Literal["ok", "error", "timeout", "interrupted"]
 TurnStatus = Literal["completed", "limited", "failed", "interrupted"]
 ModelErrorKind = Literal[
     "authentication", "timeout", "rate_limit", "server_error", "connection",
-    "context_length", "compatibility_error", "api_error", "protocol_error",
+    "context_length", "compatibility_error", "api_error", "protocol_error", "budget_stop",
+    "dispatch_unconfirmed",
 ]
 
 

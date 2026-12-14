@@ -120,7 +120,7 @@ def test_cli_two_sessions_share_a_project_and_other_project_isolated(tmp_path, c
     first = create_session(shared)
     call = ToolCall(provider_call_id="read-a", name="read_file", arguments_raw='{"path":"notes.txt"}')
     cli_model.replies.append(ModelReply(finish_reason="tool_calls", tool_calls=(call,)))
-    assert resume_from_cli(service, first, "--message", first_task) == 0
+    assert resume_from_cli(service, first, "--task-mode", "inspect", "--message", first_task) == 0
     first_request, after_read = cli_model.requests
     assert_project_background(first_request, common_rules)
     assert_project_background(after_read, common_rules)
@@ -128,7 +128,7 @@ def test_cli_two_sessions_share_a_project_and_other_project_isolated(tmp_path, c
     assert result.call_id == call.call_id and evidence in result.content
 
     second = create_session(shared)
-    assert resume_from_cli(service, second, "--message", "B private task.") == 0
+    assert resume_from_cli(service, second, "--task-mode", "inspect", "--message", "B private task.") == 0
     second_request = cli_model.requests[-1]
     assert_project_background(second_request, common_rules)
     assert first_request.messages[0].content == second_request.messages[0].content
@@ -136,7 +136,7 @@ def test_cli_two_sessions_share_a_project_and_other_project_isolated(tmp_path, c
     assert second_request.messages[1].content == "B private task."
 
     isolated = create_session(other)
-    assert resume_from_cli(service, isolated, "--message", "Different project task.") == 0
+    assert resume_from_cli(service, isolated, "--task-mode", "inspect", "--message", "Different project task.") == 0
     assert_project_background(cli_model.requests[-1], "Other project marker.")
     assert common_rules not in cli_model.requests[-1].messages[0].content
     assert len({first, second, isolated}) == 3
@@ -149,7 +149,7 @@ def test_cli_two_sessions_share_a_project_and_other_project_isolated(tmp_path, c
     new_rules = "Updated by the project maintainer."
     rules(shared, new_rules)
     assert {session: path.read_bytes() for session, path in logs.items()} == before
-    assert resume_from_cli(service, second, "--message", "B next task.") == 0
+    assert resume_from_cli(service, second, "--task-mode", "inspect", "--message", "B next task.") == 0
     updated_request = cli_model.requests[-1]
     assert_project_background(updated_request, new_rules)
     assert common_rules not in updated_request.messages[0].content
@@ -188,7 +188,7 @@ def test_cli_override_suspends_memory_and_forks_select_their_bound_projects(
     with monkeypatch.context() as guard:
         guard.setattr(Path, "open", deny_memory_open)
         assert resume_from_cli(
-            service, parent_id, "--workspace", str(child_root), "--message", "temporary task",
+            service, parent_id, "--workspace", str(child_root), "--task-mode", "inspect", "--message", "temporary task",
         ) == 0
     diagnostic = capsys.readouterr().err.casefold()
     assert "project memory" in diagnostic and "workspace" in diagnostic
@@ -197,8 +197,8 @@ def test_cli_override_suspends_memory_and_forks_select_their_bound_projects(
     with service.open(parent_id) as parent:
         assert parent.state.metadata.workspace == str(parent_root.resolve())
 
-    assert resume_from_cli(service, shared_id, "--message", "shared task") == 0
-    assert resume_from_cli(service, isolated_id, "--message", "isolated task") == 0
+    assert resume_from_cli(service, shared_id, "--task-mode", "inspect", "--message", "shared task") == 0
+    assert resume_from_cli(service, isolated_id, "--task-mode", "inspect", "--message", "isolated task") == 0
     assert_project_background(cli_requests[1], "Parent project marker.")
     assert "Branch project marker." not in cli_requests[1].messages[0].content
     assert_project_background(cli_requests[2], "Branch project marker.")
@@ -262,7 +262,7 @@ def test_cli_memory_mode_and_explicit_continue_both_inject_project_background(
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     rules(workspace, "Project marker for existing task.")
-    assert main(["--workspace", str(workspace), "--message", "new in memory"]) == 0
+    assert main(["--workspace", str(workspace), "--task-mode", "inspect", "--message", "new in memory"]) == 0
     assert_project_background(cli_requests[0], "Project marker for existing task.")
 
     service = SessionService(JsonlEventStore(tmp_path / "data"))

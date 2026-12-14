@@ -9,15 +9,17 @@ from typing import Literal, Protocol
 
 from ..chat_payload import encode_chat_payload
 from ..protocol import ChatMessage, ChatRequest, ModelError, ModelReply, ToolSpec
+from .archive import SessionArchive
 from .budget import BudgetPolicy, SystemPromptParts, TokenEstimate, TokenEstimator
 from .builder import (
     ArchiveBounds, ContextBuilder, ContextProjection, l1_replacements, l2_replacements,
     l3_bounds, l3_checkpoint, l4_source, projected_event_seqs, render_checkpoint,
 )
 from .compression.l4 import SummaryBudget, cited_items, parse_handoff
+from .compression import lifecycle
 from .events import (
     Checkpoint, CompactionCommittedPayload, CompactionLevel, CompactionLevels, ConversationHistory,
-    HandoffCheckpoint, TextReplacement,
+    HandoffCheckpoint, HistoryError, TextReplacement, inspect_projection_history,
 )
 
 
@@ -109,9 +111,12 @@ class ContextWindowManager:
         self, builder: ContextBuilder, estimator: TokenEstimator, policy: BudgetPolicy,
         *, encode: Callable[[ChatRequest], dict] = encode_chat_payload, enable_checkpoint: bool = False,
         summarizer: Summarizer | None = None, summary_budget: SummaryBudget = SummaryBudget(),
-        encode_summary: SummaryEncoder | None = None,
+        encode_summary: SummaryEncoder | None = None, archive_mode: bool = False,
+        summary_journal: SessionArchive | None = None,
     ) -> None:
         self._builder = builder
+        self._archive_mode = archive_mode
+        self._summary_journal = summary_journal
         self._estimator = estimator
         self._policy = policy
         self._encode = encode
@@ -166,14 +171,21 @@ class ContextWindowManager:
             if level == "L2" and current.tokens <= window.target:
                 layers.append(LayerDiagnostic(level, "not_needed", False, current.tokens))
                 continue
-            current, observation = self._try_layer(history, projection, system_parts, current, level, propose, window)
+            if self._archive_mode and level == "L2":
+                current, observation = self._archive_layer(history, projection, system_parts, current, level, window)
+            else:
+                current, observation = self._try_layer(history, projection, system_parts, current, level, propose, window)
             layers.append(observation)
 
         if self._enable_checkpoint:
             if current.tokens <= window.target:
                 layers.append(LayerDiagnostic("L3", "not_needed", False, current.tokens))
             else:
-                current, observation, archive = self._try_checkpoint(history, system_parts, current, window)
+                if self._archive_mode:
+                    current, observation = self._archive_layer(history, projection, system_parts, current, "L3", window)
+                    archive = inspect_projection_history(history).handoff_bounds(lifecycle.index(history))
+                else:
+                    current, observation, archive = self._try_checkpoint(history, system_parts, current, window)
                 layers.append(observation)
 
         if self._summarizer is not None:
@@ -192,9 +204,13 @@ class ContextWindowManager:
             return original("candidate_over_capacity", current.tokens)
 
         compaction = CompactionCommittedPayload(
-            base_seq=history[-1].seq, levels=current.levels, before_tokens=before,
+            base_seq=history[-1].seq, policy_version=2 if self._archive_mode else 1,
+            levels=current.levels, before_tokens=before,
+            target_tokens=window.target if self._archive_mode else None,
             after_tokens=current.tokens, replacements=current.replacements,
-            checkpoint=current.projection.checkpoint if {"L3", "L4"}.intersection(current.levels) else None,
+            checkpoint=current.projection.checkpoint if (
+                "L4" in current.levels or ("L3" in current.levels and not self._archive_mode)
+            ) else None,
             trigger="threshold" if rejected_tokens is None else "overflow",
         )
         selected = tuple(replace(layer, selected=layer.level in current.levels) for layer in layers)
@@ -230,6 +246,42 @@ class ContextWindowManager:
 
         return self._evaluate(current, projection, request, replacements, levels, diagnostic, system_parts, window)
 
+    def _archive_layer(self, history, original, system_parts, current, level, window):
+        diagnostic = LayerDiagnostic(level, "protected", True, current.tokens)
+        state = inspect_projection_history(history)
+        observations = lifecycle.index(history)
+        replacements = {r.target_seq: r for r in current.replacements}
+        targets = []
+        for seq, source in state.archive_sources().items():
+            obs = observations[seq]
+            if obs.lifecycle == "fresh":
+                continue
+            old = replacements.get(seq) or state.projection_replacements.get(seq)
+            if old and not (level == "L3" and old.archive_level == "L2"):
+                continue
+            ref = lifecycle.reference(history[seq - 1], obs)
+            content = lifecycle.marker(ref) if level == "L3" else lifecycle.excerpt(ref, source.call, source.result)
+            previous = old.content if old else source.result.output
+            if not content or len(content.encode("utf-8")) >= len(previous.encode("utf-8")):
+                continue
+            replacements[seq] = TextReplacement(target_seq=seq, content=content, archive=ref, archive_level=level)
+            targets.append(seq)
+        if not targets:
+            return current, diagnostic
+        changes = tuple(replacements.values())
+        used = {change.archive_level or "L1" for change in changes}
+        levels = tuple(layer for layer in ("L1", "L2", "L3") if layer in used)
+        try:
+            candidate = self._builder.project(history, system_parts.text, replacements=changes,
+                                              levels=levels, policy_version=2)
+            if not _matches_replacements(history, original, candidate, changes):
+                return current, replace(diagnostic, status="invalid_candidate")
+            request = ChatRequest(messages=candidate.messages, tools=current.request.tools)
+        except ValueError:
+            return current, replace(diagnostic, status="invalid_candidate")
+        return self._evaluate(current, candidate, request, changes, levels, replace(diagnostic, target_seqs=tuple(targets)),
+                              system_parts, window)
+
     def _try_checkpoint(
         self, history: ConversationHistory, system_parts: SystemPromptParts, current: _View, window: _Window,
     ) -> tuple[_View, LayerDiagnostic, ArchiveBounds | None]:
@@ -262,11 +314,13 @@ class ContextWindowManager:
         self, history: ConversationHistory, system_parts: SystemPromptParts, current: _View, checkpoint: Checkpoint,
     ) -> tuple[ContextProjection, ChatRequest, tuple[TextReplacement, ...], CompactionLevels]:
         replacements = tuple(item for item in current.replacements if item.target_seq > checkpoint.covered_through_seq)
-        surviving = {"L2" if history[item.target_seq - 1].type == "tool_result" else "L1" for item in replacements}
+        surviving = {item.archive_level or ("L2" if history[item.target_seq - 1].type == "tool_result" else "L1")
+                     for item in replacements}
         levels = (*tuple(level for level in current.levels if level in surviving),
                   "L4" if checkpoint.kind == "handoff" else "L3")
         projection = self._builder.project(
             history, system_parts.text, replacements=replacements, levels=levels, checkpoint=checkpoint,
+            **({"policy_version": 2} if self._archive_mode else {}),
         )
         if not _matches_checkpoint(history, current.projection, projection, checkpoint):
             raise ValueError("Checkpoint preview changed protected messages or calls.")
@@ -296,11 +350,11 @@ class ContextWindowManager:
         floor_tokens = self._tokens(floor, system_parts)
         if floor_tokens is None:
             return reject("estimate_unavailable", "Protected main-request content could not be measured.")
-        if floor_tokens > window.capacity:
+        if floor_tokens > (window.target if self._archive_mode else window.capacity):
             return reject("candidate_over_capacity", "Protected main-request content alone exceeds capacity.")
 
         try:
-            source = l4_source(history, end)
+            source = l4_source(history, end, archive_mode=True) if self._archive_mode else l4_source(history, end)
         except Exception:
             return reject("extraction_failed", "Could not prepare validated summary evidence.")
         if source is None:
@@ -326,7 +380,20 @@ class ContextWindowManager:
 
         summary = replace(summary, called=True)
         try:
-            reply = self._summarizer(request, max_output_tokens=budget.output_tokens)
+            if self._summary_journal is None:
+                reply = self._summarizer(request, max_output_tokens=budget.output_tokens)
+            else:
+                reply, cached = self._summary_journal.summarize_once(
+                    key, lambda: self._summarizer(request, max_output_tokens=budget.output_tokens),
+                )
+                if cached:
+                    summary = replace(summary, called=False)
+        except HistoryError:
+            raise
+        except OSError as exc:
+            if self._summary_journal is not None:
+                raise HistoryError("Could not persist the summary dispatch receipt.") from exc
+            return reject("summary_failed", "Summary model failed.")
         except ModelError as exc:
             return reject("summary_failed", f"Summary model failed ({exc.kind}).")
         except Exception:
@@ -334,8 +401,9 @@ class ContextWindowManager:
         if not isinstance(reply, ModelReply) or reply.finish_reason != "stop" or reply.tool_calls or not reply.content.strip():
             return reject("invalid_candidate", "Expected a complete, tools-free summary reply.")
         if reply.usage is not None:
-            summary = replace(summary, provider_input_tokens=reply.usage.input_tokens,
-                              provider_output_tokens=reply.usage.output_tokens)
+            if summary.called:
+                summary = replace(summary, provider_input_tokens=reply.usage.input_tokens,
+                                  provider_output_tokens=reply.usage.output_tokens)
             if reply.usage.output_tokens > budget.output_tokens:
                 return reject("summary_output_limit", "Provider output usage exceeds the summary limit.")
         try:
@@ -346,10 +414,14 @@ class ContextWindowManager:
         if output_tokens > budget.output_tokens:
             return reject("summary_output_limit", "Summary output estimate exceeds its limit.")
         try:
-            handoff = parse_handoff(reply.content, references=references)
+            handoff = parse_handoff(reply.content, references=references, archive_mode=self._archive_mode)
             if not set(cited_items(handoff)).issubset(references.values()):
                 return reject("invalid_candidate", "Handoff cites evidence outside the provided source.")
-            checkpoint = HandoffCheckpoint(covered_through_seq=end, kind="handoff", summary=handoff)
+            previous = current.projection.checkpoint
+            start = previous.covered_through_seq if previous is not None else 0
+            refs = tuple(lifecycle.reference(history[seq - 1], obs) for seq, obs in lifecycle.index(history).items()
+                         if start < seq <= end) if self._archive_mode else ()
+            checkpoint = HandoffCheckpoint(covered_through_seq=end, kind="handoff", summary=handoff, archives=refs)
             handoff_tokens = self._estimator.estimate_text(handoff.model_dump_json(exclude_defaults=True))
             summary = replace(summary, handoff_tokens=handoff_tokens)
             projection, projected_request, replacements, levels = self._checkpoint_preview(
@@ -360,7 +432,7 @@ class ContextWindowManager:
 
         view, layer = self._evaluate(current, projection, projected_request, replacements, levels, layer, system_parts,
                                      window)
-        if view is current or view.tokens > window.capacity:
+        if view is current or view.tokens > (window.target if self._archive_mode else window.capacity):
             return reject(layer.status, "Handoff did not produce a smaller sendable main request.")
         return view, layer, summary
 

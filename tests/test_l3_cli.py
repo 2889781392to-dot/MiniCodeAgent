@@ -87,7 +87,7 @@ def archive_session(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings, "from_env", lambda _env: configured)
     monkeypatch.setattr(cli, "_run_environment_prompt", lambda *_args: lambda: "Fixed runtime snapshot.")
     log = store.root / "sessions" / f"{session_id}.jsonl"
-    args = ["resume", str(session_id), "--data-root", str(store.root), "--message", TASK]
+    args = ["resume", str(session_id), "--data-root", str(store.root), "--task-mode", "inspect", "--message", TASK]
     return store, session_id, log, args, edit, test, protected_result
 
 

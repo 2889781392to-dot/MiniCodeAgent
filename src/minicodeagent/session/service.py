@@ -128,6 +128,7 @@ class SessionService:
     def resume(
         self, session_id: UUID, *, workspace: str | Path | None = None, continue_turn: bool = False,
         confirm_pending: Callable[[tuple[ToolCall, ...]], bool] | None = None,
+        before_interrupt: Callable[[], object] | None = None,
     ) -> SessionHandle:
         handle = self.open(session_id, workspace=workspace)
         try:
@@ -149,14 +150,18 @@ class SessionService:
                 if reply is not None and reply.seq == state.last_seq:
                     payload = reply.payload
                     assert isinstance(payload, AssistantMessagePayload)
-                    if not payload.tool_calls:
+                    if not payload.tool_calls and not (
+                        turn.task_mode == "edit" and payload.finish_reason == "stop" and payload.content.strip()
+                    ):
                         raise ResumeError("The saved reply has no recoverable terminal. Resume without --continue.")
 
             pending = turn.pending_calls
+            if pending and (confirm_pending is None or not confirm_pending(pending)):
+                call_ids = ", ".join(str(call.call_id) for call in pending)
+                raise ResumeError(f"Confirmation required for pending tool calls with unknown outcomes ({call_ids}).")
+            if before_interrupt is not None and (pending or not continue_turn):
+                before_interrupt()
             if pending:
-                if confirm_pending is None or not confirm_pending(pending):
-                    call_ids = ", ".join(str(call.call_id) for call in pending)
-                    raise ResumeError(f"Confirmation required for pending tool calls with unknown outcomes ({call_ids}).")
                 for call in pending:
                     handle.writer.append("tool_result", ToolResultPayload(
                         turn_id=turn.turn_id, call_id=call.call_id, status="interrupted",
@@ -234,6 +239,8 @@ def _recorded_terminal(state: SessionState) -> TurnFinishedPayload | None:
     if payload.tool_calls or payload.rejected_tool_calls:
         return None
     if payload.finish_reason == "stop" and payload.content.strip():
+        if turn.task_mode == "edit":
+            return None
         return TurnFinishedPayload(
             turn_id=turn.turn_id, status="completed", reason="model_stop", assistant_seq=event.seq,
         )

@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock, Thread
 from time import monotonic
@@ -19,8 +20,21 @@ MAX_STREAM_BYTES = 8 * 1024
 _CLEANUP_SECONDS = 1.0
 
 
+@dataclass(frozen=True, slots=True)
+class PosixCommandIdentity:
+    """An evaluator-owned identity for untrusted command children."""
+
+    uid: int
+    gid: int
+
+    def __post_init__(self) -> None:
+        if os.name != "posix" or self.uid <= 0 or self.gid <= 0:
+            raise ValueError("Command isolation requires non-root POSIX identities.")
+
+
 class _Capture:
-    def __init__(self) -> None:
+    def __init__(self, limit: int = MAX_STREAM_BYTES) -> None:
+        self.limit = limit
         self.lock = Lock()
         self.head = bytearray()
         self.tail = bytearray()
@@ -33,10 +47,10 @@ class _Capture:
                 while chunk := stream.read(4096):
                     with self.lock:
                         self.total += len(chunk)
-                        head_space = MAX_STREAM_BYTES // 2 - len(self.head)
+                        head_space = self.limit // 2 - len(self.head)
                         self.head.extend(chunk[:head_space])
                         self.tail.extend(chunk[head_space:])
-                        del self.tail[:max(0, len(self.tail) - MAX_STREAM_BYTES // 2)]
+                        del self.tail[:max(0, len(self.tail) - self.limit // 2)]
         except OSError:
             self.read_failed = True
 
@@ -70,6 +84,11 @@ def execute_command(
     timeout_seconds: float,
     call_id: UUID,
     confirm: CommandConfirmation,
+    *,
+    identity: PosixCommandIdentity | None = None,
+    launch_prefix: tuple[str, ...] = (),
+    capture_stream_bytes: int = MAX_STREAM_BYTES,
+    fixed_pytest: bool = False,
 ) -> ToolResult:
     try:
         approved = confirm(argv, cwd)
@@ -99,9 +118,25 @@ def execute_command(
 
     # Commands should not inherit the credential used by the API client.
     env = isolated_environment(os.environ, omit_key=API_KEY_ENV)
+    options = {} if identity is None else {"user": identity.uid, "group": identity.gid, "extra_groups": []}
+    if identity is not None:
+        # Environment configuration belongs to the trusted worker. Only pass
+        # interpreter, locale and disposable directory settings to this child.
+        env = {key: env[key] for key in ("PATH", "LANG", "LC_ALL") if key in env}
+        env["HOME"] = str(cwd)
+        env["TMPDIR"] = "/tmp"
+    if fixed_pytest:
+        # Structured tests have no caller-controlled plugin, interpreter or app configuration.
+        keep = {"PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TMP", "TEMP", "TMPDIR",
+                "LANG", "LC_ALL", "LC_CTYPE", "TZ"}
+        env = {name: value for name, value in env.items() if name.upper() in keep}
+        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+        env["PYTHONNOUSERSITE"] = "1"
+        env["PYTHONUTF8"] = "1"
+    started = monotonic()
     try:
         process = subprocess.Popen(
-            argv,
+            (*launch_prefix, *argv) if launch_prefix else argv,
             cwd=cwd,
             shell=False,
             stdin=subprocess.DEVNULL,
@@ -110,6 +145,7 @@ def execute_command(
             bufsize=0,
             env=env,
             start_new_session=os.name == "posix",
+            **options,
         )
     except OSError:
         return ToolResult(
@@ -118,7 +154,7 @@ def execute_command(
         )
 
     deadline = monotonic() + timeout_seconds
-    stdout, stderr = _Capture(), _Capture()
+    stdout, stderr = _Capture(capture_stream_bytes), _Capture(capture_stream_bytes)
     readers: list[Thread] = []
     result_status = "ok"
     try:
@@ -153,6 +189,7 @@ def execute_command(
     out, stdout_truncated = stdout.render()
     err, stderr_truncated = stderr.render()
     details = {
+        "duration_seconds": round(monotonic() - started, 6),
         "exit_code": process.returncode,
         "stdout": out,
         "stderr": err,

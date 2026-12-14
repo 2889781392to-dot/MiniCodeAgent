@@ -349,6 +349,10 @@ class JsonlEventSink:
         self._session_id = session_id
 
     @property
+    def lease_held(self) -> bool:
+        return isinstance(self._store, SessionLogLease) and not self._store.closed
+
+    @property
     def history(self) -> ConversationHistory:
         return tuple(self._store.iter_events(self._session_id))
 

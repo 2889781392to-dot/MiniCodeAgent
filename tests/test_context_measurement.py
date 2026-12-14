@@ -214,7 +214,7 @@ def test_failed_estimator_is_observational_and_replay_never_counts(tmp_path, mon
 
 def test_cli_measurement_output_is_opt_in_and_matches_model_request(tmp_path, monkeypatch, capsys):
     requests = capture_model(monkeypatch)
-    options = ["--workspace", str(tmp_path), "--python", sys.executable, "--message", "fixed user"]
+    options = ["--workspace", str(tmp_path), "--python", sys.executable, "--task-mode", "inspect", "--message", "fixed user"]
     monkeypatch.setattr(cli, "confirm_command", lambda *_args: False)
     assert cli.main(options) == 0
     assert "[context measurement]" not in capsys.readouterr().err

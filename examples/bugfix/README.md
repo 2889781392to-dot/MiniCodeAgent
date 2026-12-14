@@ -9,4 +9,4 @@ python -m pytest -q .mca-work/bugfix
 
 如果目标目录已存在，请换一个新目录，并更新测试命令里的路径。
 
-修复目标是对偶数求和。可手动修改工作副本，或按 [CLI 说明](../../README.md#cli) 设置模型后让 Agent 修复。项目的集成测试使用 Fake SDK 验证该修复流程。
+修复目标是对偶数求和。可以手动修改工作副本，或配置模型后让 Agent 修复。若只想观察一次完整的失败、修改和复验过程，运行根目录 README 中的离线演示即可。[安装与配置](../../README.md#installation--quick-start) · [离线演示](../../README.md#demo)

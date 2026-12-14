@@ -119,11 +119,12 @@ def _json(value: object) -> str:
 
 def _tool_fact(call: ToolCall, result: ToolResult) -> tuple[str, str]:
     status = f"status={result.status}"
-    if call.name == "run_command":
+    if call.name in {"run_command", "run_tests"}:
         code = result.details.get("exit_code")
         text = f"{status} exit_code={code}" if type(code) is int else status
         try:
-            argv = parse_tool_arguments(call.arguments_raw).get("argv")
+            argv = (result.details.get("approved_argv") if call.name == "run_tests"
+                    else parse_tool_arguments(call.arguments_raw).get("argv"))
         except (ValueError, RecursionError, OverflowError):
             argv = None
         if isinstance(argv, list) and argv and all(isinstance(arg, str) for arg in argv):
@@ -152,7 +153,7 @@ def _tool_fact(call: ToolCall, result: ToolResult) -> tuple[str, str]:
 
 def _tool_lines(call: ToolCall, result: ToolResult) -> Iterable[tuple[str, str]]:
     yield _tool_fact(call, result)
-    if call.name == "run_command":
+    if call.name in {"run_command", "run_tests"}:
         lines = [line for line in result.output.splitlines() if line.strip()]
         # Keep representatives of distinct diagnostic categories from the original output.
         for pattern in (_ERROR, _LOCATION, _STAT):
@@ -216,7 +217,7 @@ def _is_supported(entry: _Evidence, event: SessionEvent, calls: dict[UUID, ToolC
         return False
     if entry.label in {"诊断", "代码", "匹配"}:
         pattern = None
-        if entry.label == "诊断" and call.name == "run_command":
+        if entry.label == "诊断" and call.name in {"run_command", "run_tests"}:
             return any(
                 (_ERROR.search(line) or _LOCATION.search(line) or _STAT.search(line)) and _fragment(line) == entry.text
                 for line in event.payload.output.splitlines()
