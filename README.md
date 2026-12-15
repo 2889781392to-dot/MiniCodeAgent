@@ -2,22 +2,32 @@
 
 MiniCodeAgent 是用 Python 实现的本地编程助手。它通过原生 Tool Calling 阅读项目、提出修改并运行测试。你可以在写入前查看 Diff，逐次批准命令，事后从 JSONL 会话核对执行结果。
 
-**第一次使用**可以直接跑[离线演示](#demo)，无需 API Key。想了解它如何处理失败，可以从[一次失败到修复的调用链](ARCHITECTURE.md#源码导读)开始。
+**第一次使用**建议先跑下面的 Python 示例。你会看到一次真实的测试失败、编辑预览、同一套测试通过，以及会话回放。脚本提供模型决策，无需 API Key。
+
+[真实编辑回放](#demo) · [配置模型](#配置模型) · [运行机制](#运行机制) · [历史评测](#版本与评测) · [源码导读](ARCHITECTURE.md#源码导读)
 
 ## Installation & Quick Start
 
-需要 Python 3.11 或更高版本。在仓库根目录创建并激活虚拟环境。
+需要 Python 3.11 或更高版本。在仓库根目录选一组命令。首次安装需要下载依赖，演示只修改临时副本。
 
-```sh
-python -m venv .venv
-# Bash / zsh
+**Bash / zsh**
+
+```bash
+python3 -m venv .venv
 source .venv/bin/activate
-# PowerShell 用户改用 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[test]"
-python -m minicodeagent --help
+python examples/repair_demo.py
 ```
 
-安装后也可以用 `minicodeagent` 代替 `python -m minicodeagent`。
+**Windows PowerShell**
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[test]"
+.\.venv\Scripts\python.exe examples/repair_demo.py
+```
+
+看到 `2 passed | gate: completed` 和 `0 pending calls` 即完成。第一步出现的失败是示例预设的缺陷。用 `python -m minicodeagent --help` 查看命令。后文默认虚拟环境已激活，PowerShell 可运行 `.\.venv\Scripts\Activate.ps1`，也可继续用上面的解释器完整路径替代 `python`。
 
 ## Demo
 
@@ -36,13 +46,9 @@ python examples/replay_repair.py
 
 [这段回放](examples/replay_repair.py)需要 Go 1.18+。它在临时小项目里复现 `my` 和 `rhythm` 两个错误，通过工具注册表应用模型原始编辑，再用同一组测试检查修复和 `yellow` 对照。运行时不请求模型。示例只摘取相关逻辑，不含独立验收集。
 
-### 只用 Python 体验完整循环
+### 如何读懂快速体验的输出
 
-```sh
-python examples/repair_demo.py
-```
-
-[示例](examples/bugfix/README.md)中的函数始终返回 0。脚本模拟模型决策，实际读写临时副本、运行 Pytest、校验完成条件并回放会话。它只批准演示内预设的编辑与测试，结束时清理临时目录。
+[示例](examples/bugfix/README.md)中的函数始终返回 0。[演示脚本](examples/repair_demo.py)只批准预设的编辑与测试，结束时清理临时目录。可在[调用链](ARCHITECTURE.md#源码导读)中逐步核对下面的输出。
 
 ```text
 1. Pytest caught the bug: assert 0 == 6
@@ -163,7 +169,13 @@ python -m minicodeagent --workspace examples/bugfix --read-only --compact-contex
 | --- | ---: | ---: | ---: |
 | 历史基线 · v3-broker-2 | 86/140（61.43%） | 124 | 16 |
 | job-rc1 · v3-broker-4 | 73/140（52.14%） | 121 | 19 |
-| job-rc2 · 定向复测 | 6/12 | 11 | 1 |
+
+以下为单独的定向实验。各行按所在组的计划任务数统计，选题和样本量不同。**当前候选版没有独立的 140 题新成绩。**
+
+| 对照组 | 独立通过 / 计划 | 有效判分 | 评分不可用 |
+| --- | ---: | ---: | ---: |
+| job-rc2 · v3-broker-2 | 6/12 | 10 | 2 |
+| job-rc2 · v3-broker-5 | 6/12 | 11 | 1 |
 | job-rc3 · 非思考 4096 | 2/6 | 6 | 0 |
 | job-rc3 · 思考 High 4096 | 4/6 | 6 | 0 |
 | job-rc4 · 非思考 4096 | 7/24 | 21 | 3 |
@@ -171,10 +183,14 @@ python -m minicodeagent --workspace examples/bugfix --read-only --compact-contex
 | job-rc4 · 思考 High 8192 | 16/24 | 22 | 2 |
 | job-rc5 · 非思考 4096 | 16/30 | 25 | 5 |
 | job-rc5 · 思考 High 8192 | 18/30 | 25 | 5 |
+| 截断专项 · High 8192 | 3/6 | 6 | 0 |
+| 截断专项 · High 8192 + 一次恢复 | 2/6 | 5 | 1 |
 
 **job-rc5 独立验证**从未参与上一轮预算选型的任务中按语言各抽 5 题。两组都使用 DeepSeek V4.1 Flash 1214、相同工具与短提示，每题累计输出最多 32768 tokens。23 对共同有效，15 对均通过，6 对均失败，仅 High 通过 2 对。另有 7 对缺分。
 
-High 的请求次数从 525 降到 265，但出现 6 次纯推理截断。按总费用除以独立通过数，单次成功成本约为 US$0.0075，非思考约为 US$0.0077。要求交付文件确有变化时，两组分别通过 17 和 16 题。增益未达到预先设定的扩大评测条件，因此保留 High 为可选项。没有对这一版本另跑全量 140 题。
+High 的请求次数从 525 降到 265，但出现 6 次纯推理截断。按总费用除以独立通过数，单次成功成本约为 US$0.0075，非思考约为 US$0.0077。要求交付文件确有变化时，High 通过 17 题，非思考通过 16 题。增益未达到预设的扩大评测条件，High 保持可选。
+
+**一次恢复能解决什么？** 截断专项从六道曾发生截断的题目重新开始。两组均有 3 题改动交付文件，5 对共同有效结果没有胜负变化。Java Dominoes 恢复了工具调用并写出代码，但公开样例仍失败，独立验收只过 11/13 个用例。参见[失败复盘](ARCHITECTURE.md#截断恢复后的失败案例)。自动切换推理模式未纳入公开 CLI。
 
 job-rc4 选取六种语言各 4 题，每组每题从初始状态独立执行一次，单题累计输出上限相同。按表中三组顺序，**交付源码有变化且通过**分别为 7、9、14 题。两组 High 均有两题保持原代码也能通过。High 4096 另有一槽在本地拒绝后中断，保留原验收通过记录，主统计按缺失处理。
 

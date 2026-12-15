@@ -148,6 +148,11 @@ def _scalar_json_bytes(value: object) -> int:
     return len(_JSON_ENCODER.encode(value).encode("utf-8"))
 
 
+def reduces_content_bytes(original: str, replacement: str) -> bool:
+    """Compare message content after JSON escaping, as sent inside the request."""
+    return _scalar_json_bytes(replacement) < _scalar_json_bytes(original)
+
+
 def _compact_json_size(value: object, limit: int) -> int:
     """Count exact compact JSON bytes with a work bound and no full JSON string."""
     remaining = limit

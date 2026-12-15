@@ -6,6 +6,8 @@ from uuid import uuid4
 import pytest
 
 from minicodeagent.context.builder import ContextBuilder, l1_replacements, l2_replacements, projected_event_seqs
+from minicodeagent.context.budget import BudgetPolicy, SystemPromptParts, TokenEstimator, reduces_content_bytes
+from minicodeagent.context.manager import ContextWindowManager
 from minicodeagent.context.events import (
     AssistantMessagePayload, CompactionCommittedPayload, HistoryError, ModelRequestStartedPayload,
     TextReplacement, ToolResultPayload, TurnFinishedPayload, UserMessagePayload,
@@ -123,6 +125,46 @@ def test_l2_uses_consumption_and_protects_entire_batches(tool_history):
     assert blocked[4].payload.call_id in consumed and blocked[4].payload.details["execution_outcome"] == "unknown"
     assert set(projected.consumed_call_ids) > consumed
     assert path.read_bytes() == before
+
+
+def test_content_savings_include_json_escaping():
+    assert not reduces_content_bytes("abc", '""')
+    assert not reduces_content_bytes("abc", "abc")
+    assert reduces_content_bytes("中", "ab")
+
+
+@pytest.mark.parametrize("both_short", [False, True])
+def test_l2_keeps_original_when_excerpt_expands(tool_history, both_short):
+    _, _, writer, eligible, _ = tool_history
+    history = list(writer.history)
+    stdout = "start\nrun\nprogress\nFAILED assertion\nend\n"
+    for event in eligible if both_short else eligible[:1]:
+        result = event.payload.model_copy(update={
+            "output": f"Exit code: 1\nstdout:\n{stdout}\nstderr:\n",
+            "details": {**event.payload.details, "stdout": stdout},
+        })
+        history[event.seq - 1] = event.model_copy(update={"payload": result})
+    history = tuple(history)
+    first, second = eligible
+    assert len(l2_replacements(history)) == 2
+    builder = ContextBuilder()
+    projection = builder.project(history, "system")
+    manager = ContextWindowManager(builder, TokenEstimator(), BudgetPolicy(65536, 1024))
+    parts = SystemPromptParts("system")
+    before = manager.prepare(history, projection, parts, ()).diagnostic.original_tokens
+    result = manager.prepare(history, projection, parts, (), rejected_tokens=before)
+    layer = result.diagnostic.layers[1]
+    if both_short:
+        assert layer.status == "no_gain"
+    else:
+        assert layer.selected
+    assert result.compaction is not None  # L1 still trims the older user messages.
+    changed = {item.target_seq for item in result.compaction.replacements}
+    assert changed & {first.seq, second.seq} == (set() if both_short else {second.seq})
+    visible = {m.call_id: m.content for m in result.request.messages if m.role == "tool"}
+    assert visible[first.payload.call_id] == history[first.seq - 1].payload.output
+    assert "FAILED" in visible[second.payload.call_id]
+    assert result.projection.consumed_call_ids == projection.consumed_call_ids
 
 
 def test_l2_commit_replays_across_process_and_fork_without_reextracting(tool_history, tmp_path):

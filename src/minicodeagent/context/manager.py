@@ -10,7 +10,7 @@ from typing import Literal, Protocol
 from ..chat_payload import encode_chat_payload
 from ..protocol import ChatMessage, ChatRequest, ModelError, ModelReply, ToolSpec
 from .archive import SessionArchive
-from .budget import BudgetPolicy, SystemPromptParts, TokenEstimate, TokenEstimator
+from .budget import BudgetPolicy, SystemPromptParts, TokenEstimate, TokenEstimator, reduces_content_bytes
 from .builder import (
     ArchiveBounds, ContextBuilder, ContextProjection, l1_replacements, l2_replacements,
     l3_bounds, l3_checkpoint, l4_source, projected_event_seqs, render_checkpoint,
@@ -233,6 +233,16 @@ class ContextWindowManager:
 
         levels = (*current.levels, level)
         try:
+            if level == "L2":
+                # A large saving on one tool must not hide an inflated sibling.
+                smaller = tuple(item for item in added if reduces_content_bytes(
+                    history[item.target_seq - 1].payload.output, item.content,
+                ))
+                if not smaller:
+                    return current, replace(diagnostic, status="no_gain", target_seqs=tuple(
+                        item.target_seq for item in added
+                    ))
+                added = smaller
             replacements = (*current.replacements, *added)
             diagnostic = replace(diagnostic, target_seqs=tuple(item.target_seq for item in added))
             # L1 keeps the existing preview call shape.
@@ -262,7 +272,7 @@ class ContextWindowManager:
             ref = lifecycle.reference(history[seq - 1], obs)
             content = lifecycle.marker(ref) if level == "L3" else lifecycle.excerpt(ref, source.call, source.result)
             previous = old.content if old else source.result.output
-            if not content or len(content.encode("utf-8")) >= len(previous.encode("utf-8")):
+            if not content or not reduces_content_bytes(previous, content):
                 continue
             replacements[seq] = TextReplacement(target_seq=seq, content=content, archive=ref, archive_level=level)
             targets.append(seq)
