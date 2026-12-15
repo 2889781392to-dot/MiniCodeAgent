@@ -125,7 +125,8 @@ flowchart LR
     P --> W
     W --> E[工具回执与文件指纹]
     E --> A
-    M -->|请求结束| G[编辑完成门禁]
+    M -->|编辑轮次请求结束| G[编辑完成门禁]
+    M -->|只读回答| U
     E --> G
     G -->|证据不足且仍有额度| A
     G -->|终态| U
@@ -133,13 +134,17 @@ flowchart LR
     J --> C
 ```
 
+在普通编辑轮次里，Agent 写完测试又反复读取同一版本的已读代码时，工具回执会提醒它申请运行测试。只有剩余额度还允许模型接收测试结果时才提醒，不自动执行命令，不增加预算。是否真的测试、断言是否合理，仍需核对[执行证据](ARCHITECTURE.md#源码导读)。
+
 长会话可显式启用分层压缩。L1 整理空白，L2 提取工具证据，L3 压缩历史前缀，L4 按需调用模型生成结构化摘要。持久会话可加 `--archive-context` 保存原文，允许按受限引用检索。
 
 ```sh
 python -m minicodeagent --workspace examples/bugfix --read-only --compact-context 32768 4096 --measure-context --message "梳理公开接口"
 ```
 
-请按模型调整窗口。第二个数是本地输出预留，不设置服务商的生成上限。Token 估算与服务商 usage 分开记录。
+请按模型调整窗口。第二个数是本地输出预留。可选环境变量 `MINICODEAGENT_MAX_OUTPUT_TOKENS` 单独设置主请求的 `max_tokens`，不覆盖摘要上限。启用压缩时，预留量至少要覆盖主请求上限。未设置时沿用原请求行为。
+
+例如把主请求上限调到 8192，PowerShell 用 `$env:MINICODEAGENT_MAX_OUTPUT_TOKENS='8192'`，Bash 用 `export MINICODEAGENT_MAX_OUTPUT_TOKENS=8192`，再把上例改为 `--compact-context 32768 8192`。模型可能将输出全部用于推理。遇到 `output_length` 时不会执行截断的工具调用。持久会话可先查看当前文件，再通过 `resume --message` 开新一轮。Token 估算与服务商 usage 分开记录。
 
 ## 版本与评测
 
@@ -149,9 +154,12 @@ python -m minicodeagent --workspace examples/bugfix --read-only --compact-contex
 | --- | ---: | ---: | ---: |
 | 历史基线 · v3-broker-2 | 86/140（61.43%） | 124 | 16 |
 | job-rc1 · v3-broker-4 | 73/140（52.14%） | 121 | 19 |
-| job-rc2 · 工程候选 | 未复测 | — | — |
+| job-rc2 · 定向复测 | 6/12 | 11 | 1 |
+| job-rc3 · 非思考 4096 | 2/6 | 6 | 0 |
+| job-rc3 · 思考 High 4096 | 4/6 | 6 | 0 |
+| job-rc4 · 输出上限可配置 | 待独立评测 | — | — |
 
-两轮都是单次采样，执行环境及工具反馈也有变化，无法从分差推断某一改动的效果。当前候选保留安装、会话恢复及验证修复，默认不开启 Skill。独立评测部署和私有运行记录不包含在这个 CLI 包里。
+job-rc2 的 10 个双侧有效配对中，历史基线通过 6 道，job-rc2 通过 5 道。job-rc3 用独立评测适配器切换思考模式，High 组有两题在输出上限截断，其中一道保持原代码也能通过。要求源码变化且验收通过时，两组分别为 2/6 和 3/6。定向题每组只采样一次，不能外推全量表现。当前候选默认不开启 Skill，未加入自动推理路由。独立评测部署和私有记录不包含在 CLI 包内。
 
 ## 测试和源码
 

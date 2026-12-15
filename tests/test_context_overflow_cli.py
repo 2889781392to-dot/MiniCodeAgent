@@ -19,7 +19,68 @@ from minicodeagent.session.service import SessionService
 from minicodeagent.tools.registry import ToolRegistry
 from test_l1_cli import OLD_TEXT, SHORT_TEXT, TASK, old_session
 from test_l3_cli import archive_session
-from test_llm import FakeSDK, sdk_reply, settings
+from test_llm import FakeSDK, sdk_call, sdk_reply, settings
+
+
+@pytest.mark.parametrize("bad", ["0", "-1", "4.5", "secret-value"])
+def test_invalid_output_limit_fails_before_dispatch(monkeypatch, bad, capsys):
+    monkeypatch.setenv("MINICODEAGENT_API_KEY", "offline-only")
+    monkeypatch.setenv("MINICODEAGENT_MODEL", "offline")
+    monkeypatch.setenv("MINICODEAGENT_MAX_OUTPUT_TOKENS", bad)
+    monkeypatch.setattr(cli, "LLMClient", lambda *_: pytest.fail("No client needed"))
+    assert cli.main(["--message", "check"]) == 2
+    error = capsys.readouterr().err
+    assert "MINICODEAGENT_MAX_OUTPUT_TOKENS" in error and "secret-value" not in error
+
+
+@pytest.fixture
+def output_session(tmp_path, monkeypatch):
+    monkeypatch.setenv("MINICODEAGENT_API_KEY", "offline-only")
+    monkeypatch.setenv("MINICODEAGENT_MODEL", "offline")
+    store = JsonlEventStore(tmp_path / "data")
+    workspace = tmp_path / "work"
+    workspace.mkdir()
+    with SessionService(store).create(workspace) as handle:
+        sid = handle.session_id
+    args = ["resume", str(sid), "--data-root", str(store.root), "--task-mode", "inspect", "--message", TASK]
+    return store, sid, store.root / "sessions" / f"{sid}.jsonl", args
+
+
+def test_main_output_cap_independent_of_summary_and_reserve(output_session, monkeypatch, capsys):
+    _, _, log, args = output_session
+    before = log.read_bytes()
+    monkeypatch.setenv("MINICODEAGENT_MAX_OUTPUT_TOKENS", "8192")
+    sdk = FakeSDK(sdk_reply("OK"))
+    _connect(monkeypatch, sdk)
+    assert cli.main([*args, "--compact-context", "48000", "4096"]) == 2
+    assert "OUTPUT_RESERVE" in capsys.readouterr().err
+    assert not sdk.requests and log.read_bytes() == before
+    assert cli.main([*args, "--compact-context", "48000", "8192"]) == 0
+    assert sdk.requests[0]["max_tokens"] == 8192
+    client = LLMClient(settings().model_copy(update={"max_output_tokens": 8192}), sdk_client=sdk)
+    request = ChatRequest(messages=(ChatMessage(role="system", content="Summarize"),
+                                    ChatMessage(role="user", content="Earlier context")))
+    assert client.summary_payload(request, max_output_tokens=1200)["max_tokens"] == 1200
+
+
+def test_length_drops_partial_tool_and_new_session_turn_can_raise_cap(output_session, monkeypatch, capsys):
+    store, sid, log, args = output_session
+    sdk = FakeSDK(sdk_reply(None, calls=(sdk_call("write_file", '{"path":'),), finish="length"),
+                  sdk_reply("Checked the saved session."))
+    _connect(monkeypatch, sdk)
+    monkeypatch.setenv("MINICODEAGENT_MAX_OUTPUT_TOKENS", "4096")
+    assert cli.main(args) == 1
+    assert "No tool from the truncated reply" in capsys.readouterr().err
+    assert len(sdk.requests) == 1
+    replay = SessionReplay(store).replay(sid, "Replay")
+    assert replay.state.current_turn.finished.reason == "output_length"
+    assert not replay.pending_calls and not replay.unknown_call_ids
+    prefix = log.read_bytes()
+    monkeypatch.setenv("MINICODEAGENT_MAX_OUTPUT_TOKENS", "8192")
+    assert cli.main([*args[:-1], "Review the latest files."]) == 0
+    assert log.read_bytes().startswith(prefix)
+    assert [p["max_tokens"] for p in sdk.requests] == [4096, 8192]
+    assert sdk.requests[-1]["messages"][-1]["content"] == "Review the latest files."
 
 
 # Both fixtures start below the ordinary high watermark. Only the actual

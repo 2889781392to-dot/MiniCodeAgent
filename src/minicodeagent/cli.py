@@ -123,6 +123,10 @@ def _show_outcome(outcome: TurnOutcome) -> int:
     if outcome.content:
         _print(outcome.content, sys.stderr if outcome.status == "failed" else sys.stdout)
     _print(f"[{outcome.status}] {outcome.reason}", sys.stdout)
+    if outcome.reason == "output_length":
+        _print("Output limit reached. No tool from the truncated reply was run. "
+               "Review earlier edits and start a new turn (resume --message for a saved session). "
+               "Check MINICODEAGENT_MAX_OUTPUT_TOKENS and the context reserve.", sys.stderr)
     return {"completed": 0, "limited": 1, "failed": 1, "interrupted": 130}[outcome.status]
 
 
@@ -184,6 +188,7 @@ def _doctor(argv: list[str]) -> int:
     key = settings.api_key.get_secret_value()
     info = dict(model=settings.model_name, host=endpoint.hostname, scheme=endpoint.scheme,
                 timeout_seconds=settings.request_timeout, thinking=settings.deepseek_thinking or "provider default",
+                max_output_tokens=settings.max_output_tokens,
                 key_configured=True, skills=BUILTIN_SKILLS, network_checked=False)
     for field in ("model", "host"):
         if key.casefold() in info[field].casefold():
@@ -214,6 +219,13 @@ def _show_session(store: JsonlEventStore, session_id: UUID) -> None:
     _print(json.dumps(summary, indent=2), sys.stdout)
 
 
+def _checked_settings(policy: BudgetPolicy | None) -> Settings:
+    settings = Settings.from_env(os.environ)
+    if policy and settings.max_output_tokens and settings.max_output_tokens > policy.output_reserve:
+        raise ValueError("OUTPUT_RESERVE must cover MINICODEAGENT_MAX_OUTPUT_TOKENS.")
+    return settings
+
+
 def _budget_policy(parser: argparse.ArgumentParser, window_and_reserve: list[int] | None) -> BudgetPolicy | None:
     if window_and_reserve is None:
         return None
@@ -241,7 +253,7 @@ def _resume_command(service: SessionService, options: argparse.Namespace, runtim
     # --continue may recover an already persisted terminal without a model.
     @cache
     def configured() -> Settings:
-        return Settings.from_env(os.environ)
+        return _checked_settings(options.budget_policy)
 
     with service.resume(
         options.session_id, workspace=options.workspace, continue_turn=options.continue_turn,
@@ -403,7 +415,7 @@ def main(
         parser.error("--message cannot be blank")
 
     try:
-        settings = Settings.from_env(os.environ)
+        settings = _checked_settings(budget_policy)
         limits = LoopLimits(**{
             name: getattr(options, name) if getattr(options, name) is not None else getattr(settings.limits, name)
             for name in ("max_provider_calls", "max_tool_batches", "max_calls_per_batch")

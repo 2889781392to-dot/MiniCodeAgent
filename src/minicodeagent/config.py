@@ -13,6 +13,7 @@ API_KEY_ENV = "MINICODEAGENT_API_KEY"
 _BASE_URL_ENV = "MINICODEAGENT_BASE_URL"
 _MODEL_ENV = "MINICODEAGENT_MODEL"
 _TIMEOUT_ENV = "MINICODEAGENT_TIMEOUT"
+_OUTPUT_ENV = "MINICODEAGENT_MAX_OUTPUT_TOKENS"
 _THINKING_ENV = "MINICODEAGENT_DEEPSEEK_THINKING"
 _BASE_URL_ERROR = f"{_BASE_URL_ENV} must be an HTTP(S) URL without credentials."
 _TIMEOUT_ERROR = f"{_TIMEOUT_ENV} must be a positive finite number of seconds."
@@ -29,6 +30,7 @@ class Settings(ProtocolModel):
     model_name: str
     base_url: str | None = None
     request_timeout: float = Field(default=60.0, gt=0, allow_inf_nan=False)
+    max_output_tokens: int | None = Field(default=None, gt=0)
     deepseek_thinking: Literal["disabled"] | None = None
     limits: LoopLimits = Field(default_factory=LoopLimits)
 
@@ -67,12 +69,16 @@ class Settings(ProtocolModel):
         if not 0 < timeout < float("inf"):
             raise ValueError(_TIMEOUT_ERROR)
 
+        limit = environ.get(_OUTPUT_ENV, "").strip()
+        if limit and (not limit.isascii() or not limit.isdecimal() or len(limit) > 10 or int(limit) == 0):
+            raise ValueError(f"{_OUTPUT_ENV} must be a positive integer.")
         try:
             return cls(
                 api_key=SecretStr(environ[API_KEY_ENV]),
                 model_name=environ[_MODEL_ENV],
                 base_url=environ.get(_BASE_URL_ENV) or None,
                 request_timeout=timeout,
+                max_output_tokens=int(limit) if limit else None,
                 deepseek_thinking=thinking,
             )
         except ValueError:

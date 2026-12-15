@@ -34,10 +34,10 @@ from .context.replay import SessionState
 from .context.writer import EventWriteError, SessionEventWriter
 from .execution.evidence import snapshot
 from .execution.gate import INSTRUCTIONS, check_completion
-from .execution.trajectory import same_failed_strategy
+from .execution.trajectory import same_failed_strategy, suggest_test
 from .project_memory import ProjectMemoryError, load_project_memory
 from .protocol import ChatRequest, ModelError, ModelReply, ToolResult, TurnOutcome
-from .tools.registry import ToolRegistry
+from .tools.registry import MAX_OUTPUT_CHARS, ToolRegistry
 from .tools.permissions import ApprovalRequest
 from .workspace import Workspace
 
@@ -356,6 +356,9 @@ class AgentLoop:
                             repeated=lambda *key: same_failed_strategy(self.writer.history, *key),
                             receipt=lambda approval, allowed: self._record_approval(turn, approval, allowed),
                         )
+                        if (turn.task_mode == "edit" and not self.stage_controller
+                                and call.name == "read_file" and call is reply.tool_calls[-1]):
+                            result = self._test_reminder(turn, result)
                         self.writer.append("tool_result", ToolResultPayload(
                             turn_id=turn.id, **result.model_dump(mode="python"),
                         ))
@@ -380,6 +383,20 @@ class AgentLoop:
                 )
 
         return TurnOutcome(turn_id=turn.id, status="limited", reason="provider_call_limit")
+
+    def _test_reminder(self, turn: _Turn, result: ToolResult) -> ToolResult:
+        # The next test needs a second request to consume its result.
+        remaining = min(self.limits.max_tool_batches - turn.tool_batches,
+                        self.limits.max_provider_calls - turn.model_attempts - 1)
+        if not suggest_test(self.writer.history, turn.id, result, remaining):
+            return result
+        note = (f"\n[Already covered on this revision. Remaining tool batches: {remaining}. "
+                "A test file was edited. Request the relevant test now if permitted. "
+                "Compare failures with the public contract before changing assertions.]")
+        if len(result.output) + len(note) > MAX_OUTPUT_CHARS:
+            return result
+        return result.model_copy(update={"output": result.output + note,
+                                         "details": {**result.details, "test_reminder": True}})
 
     def _stage_tool(self, call, task_mode, **options):
         if self.stage_contract is not None:

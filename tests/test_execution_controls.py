@@ -80,6 +80,58 @@ def test_gate_replans_with_real_file_and_pytest_receipt(tmp_path, monkeypatch):
     ]
 
 
+def test_overlapping_reads_prompt_an_approved_recheck(tmp_path, monkeypatch):
+    check = tools("run_command", argv=[sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"])
+    reads = [tools("read_file", path="answer.py", start_line=a, line_count=b)
+             for a, b in [(1, 3), (4, 3), (3, 3), (1, 5)]]
+    workspace, resume, requests, history = session(tmp_path, monkeypatch, [
+        tools("write_file", path="test_answer.py", content="from answer import value\ndef test_value(): assert value == 42\n"),
+        *reads, check, stop(),
+    ])
+    (workspace / "answer.py").write_text("value = 42\n" + "# line\n" * 5)
+    approvals = []
+    assert cli.main([*resume, "--message", "Add and run a regression test."],
+                    approve_action=lambda r: approvals.append(r) or True) == 0
+    reminders = [e for e in history() if e.type == "tool_result" and e.payload.details.get("test_reminder")]
+    assert len(reminders) == 1 and "5: # line" in reminders[0].payload.output
+    assert "Request the relevant test" in requests[5].messages[-1].content
+    assert not any("Request the relevant test" in m.content for m in requests[4].messages)
+    assert len(approvals) == 2 and approvals[1].argv
+    assert any(e.type == "tool_result" and e.payload.details.get("execution_evidence", {}).get("verified")
+               for e in history())
+
+
+def test_read_reminder_requires_covered_lines_in_the_same_revision_and_turn(tmp_path, monkeypatch):
+    from uuid import uuid4
+    from minicodeagent.execution.trajectory import suggest_test
+
+    read = lambda start: tools("read_file", path="answer.py", start_line=start, line_count=2)
+    workspace, resume, _, history = session(tmp_path, monkeypatch, [
+        tools("write_file", path="sample_test.go", content="package sample\n"),
+        read(1), read(4), read(2), read(1), read(4), read(1), stop(),
+    ])
+    (workspace / "answer.py").write_text("# line\n" * 5)
+    cli.main([*resume, "--message", "Update this module."], approve_action=lambda _: True)
+    events = history()
+    write, *reads = [e for e in events if e.type == "tool_result"]
+    turn = write.payload.turn_id
+    assert [bool(e.payload.details.get("test_reminder")) for e in reads] == [
+        False, False, False, False, True, False,
+    ]
+    prefix = tuple(events[:reads[3].seq - 1])
+    page = reads[3].payload
+    assert not suggest_test(prefix, turn, page, 0)
+    assert not suggest_test(prefix, turn, page, 3)
+    assert suggest_test(prefix, turn, page, 1)
+    assert not suggest_test(prefix, uuid4(), page, 1)
+    assert not suggest_test(tuple(e for e in prefix if e.seq != write.seq), turn, page, 1)
+    assert not suggest_test(prefix, turn, reads[0].payload.model_copy(update={"status": "error"}), 1)
+    other = {**page.details["source_observation"], "revision": "b" * 64}
+    for extra in ({"output_truncated": True}, {"source_observation": other}):
+        changed = page.model_copy(update={"details": {**page.details, **extra}})
+        assert not suggest_test(prefix, turn, changed, 1)
+
+
 def test_show_separates_local_test_edits_from_verification(tmp_path, monkeypatch, capsys):
     workspace, resume, _, history = session(tmp_path, monkeypatch, [
         tools("write_file", path="test_example.py", content="def test_answer(): assert 1\n"),

@@ -41,9 +41,12 @@ class LLMClient:
         return self.complete(request, observe=observe)
 
     def request_payload(self, request: ChatRequest) -> dict:
-        return encode_chat_payload(
+        payload = encode_chat_payload(
             request, model=self._settings.model_name, deepseek_thinking=self._settings.deepseek_thinking,
         )
+        if self._settings.max_output_tokens is not None:
+            payload["max_tokens"] = self._settings.max_output_tokens
+        return payload
 
     def summary_payload(self, request: ChatRequest, *, max_output_tokens: int) -> dict:
         """Prepare the exact bounded, tool-free payload for a handoff request."""
