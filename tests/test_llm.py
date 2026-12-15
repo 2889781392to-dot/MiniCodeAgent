@@ -56,6 +56,43 @@ def settings(*, thinking=False):
     return Settings.from_env(environ)
 
 
+def test_high_replays_invalid_arguments_without_executing_or_logging_private_fields(tmp_path):
+    configured = Settings.from_env({"MINICODEAGENT_API_KEY": "unit", "MINICODEAGENT_MODEL": "example",
+                                    "MINICODEAGENT_DEEPSEEK_THINKING": "high"})
+    bad = '{"command":'
+    sdk = FakeSDK(sdk_reply(calls=(sdk_call("run_command", bad),), finish="tool_calls", reasoning="private-1"),
+                  sdk_reply("done", reasoning="private-2"), sdk_reply("summary"))
+    registry = ToolRegistry()
+    register_builtin_tools(registry, confirm_command=lambda *_: pytest.fail("invalid command approved"))
+    writer = SessionEventWriter()
+    client = LLMClient(configured, sdk_client=sdk)
+    agent = AgentLoop(client, registry, Workspace(tmp_path), writer, ContextBuilder(), configured.limits)
+    assert agent.run_turn("test").status == "completed"
+    first, follow = sdk.requests
+    assert first["reasoning_effort"] == "high" and first["max_tokens"] == 8192
+    assert first["extra_body"]["thinking"]["type"] == "enabled"
+    message, result = follow["messages"][-2:]
+    assert message["reasoning_content"] == "private-1"
+    assert message["tool_calls"][0]["function"]["arguments"] == "{}"
+    assert result["tool_call_id"] == message["tool_calls"][0]["id"]
+    assert next(e for e in writer.history if e.type == "assistant_message").payload.tool_calls[0].arguments_raw == bad
+    assert "private-" not in "".join(e.model_dump_json() for e in writer.history)
+    summary = ChatRequest(messages=(ChatMessage(role="system", content="x"), ChatMessage(role="user", content="y")))
+    assert client.summarize(summary, max_output_tokens=1200).content == "summary"
+    assert sdk.requests[-1]["extra_body"]["thinking"]["type"] == "disabled"
+    assert "reasoning_effort" not in sdk.requests[-1]
+
+
+def test_high_truncation_drops_partial_call_and_missing_history_fails_closed():
+    sdk = FakeSDK(sdk_reply(calls=(sdk_call(),), finish="length", reasoning="opaque"))
+    client = LLMClient(settings().model_copy(update={"deepseek_thinking": "high"}), sdk_client=sdk)
+    reply = client.complete(ChatRequest(messages=(ChatMessage(role="user", content="x"),)))
+    assert reply.finish_reason == "length" and not reply.tool_calls
+    with pytest.raises(ModelError, match="Missing private"):
+        client.complete(ChatRequest(messages=(ChatMessage(role="assistant", content="y"),)))
+    assert len(sdk.requests) == 1
+
+
 def thinking_rejected():
     response = httpx.Response(422, request=httpx.Request("POST", "https://gateway.example"))
     return BadRequestError(

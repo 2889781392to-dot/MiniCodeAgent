@@ -31,7 +31,7 @@ class Settings(ProtocolModel):
     base_url: str | None = None
     request_timeout: float = Field(default=60.0, gt=0, allow_inf_nan=False)
     max_output_tokens: int | None = Field(default=None, gt=0)
-    deepseek_thinking: Literal["disabled"] | None = None
+    deepseek_thinking: Literal["disabled", "high"] | None = None
     limits: LoopLimits = Field(default_factory=LoopLimits)
 
     @field_validator("base_url")
@@ -56,9 +56,9 @@ class Settings(ProtocolModel):
                 raise ValueError(f"Set {name} before running MiniCodeAgent.")
 
         thinking = environ.get(_THINKING_ENV) or None
-        if thinking is not None and thinking != "disabled":
+        if thinking not in (None, "disabled", "high"):
             raise ValueError(
-                f"{_THINKING_ENV} only supports 'disabled'. "
+                f"{_THINKING_ENV} supports 'disabled' or 'high'. "
                 "Leave it unset for a generic OpenAI-compatible endpoint."
             )
 
@@ -78,7 +78,7 @@ class Settings(ProtocolModel):
                 model_name=environ[_MODEL_ENV],
                 base_url=environ.get(_BASE_URL_ENV) or None,
                 request_timeout=timeout,
-                max_output_tokens=int(limit) if limit else None,
+                max_output_tokens=int(limit) if limit else (8192 if thinking == "high" else None),
                 deepseek_thinking=thinking,
             )
         except ValueError:

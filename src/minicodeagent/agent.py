@@ -639,4 +639,7 @@ class AgentLoop:
             consumed_call_ids=(projection.consumed_call_ids if self._archive is None
                                or reply.finish_reason in {"stop", "tool_calls", "length"} else ()),
         ))
+        bind = getattr(type(self.client), "bind_reply", None)
+        if bind is not None:
+            bind(self.client, turn.request_id)
         return event.seq

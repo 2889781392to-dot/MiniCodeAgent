@@ -58,6 +58,7 @@ class ToolResult(ProtocolModel):
 
 
 class ChatMessage(ProtocolModel):
+    source_request_id: UUID | None = Field(default=None, exclude=True, repr=False)
     role: Literal["system", "user", "assistant", "tool"]
     content: str
     tool_calls: tuple[ToolCall, ...] = ()

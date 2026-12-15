@@ -1,6 +1,7 @@
 """Translate internal messages to synchronous OpenAI Chat Completions."""
 
 from collections.abc import Callable
+from uuid import UUID
 
 from openai import (
     APIConnectionError,
@@ -26,6 +27,9 @@ from .protocol import (
 class LLMClient:
     def __init__(self, settings: Settings, *, sdk_client: OpenAI | None = None) -> None:
         self._settings = settings
+        # A fork rewrites event IDs but preserves the originating request ID.
+        self._opaque: dict[UUID, str] = {}
+        self._pending: str | None = None
         self._sdk = sdk_client if sdk_client is not None else OpenAI(
             api_key=settings.api_key.get_secret_value(),
             base_url=settings.base_url or "https://api.openai.com/v1",
@@ -34,7 +38,14 @@ class LLMClient:
         )
 
     def close(self) -> None:
+        self._opaque.clear()
+        self._pending = None
         self._sdk.close()
+
+    def bind_reply(self, request_id: UUID) -> None:
+        if self._pending is not None:
+            self._opaque[request_id] = self._pending
+            self._pending = None
 
     def complete_with_payload(self, request: ChatRequest, observe: Callable[[dict], None]) -> ModelReply:
         """Observe the actual prepared payload immediately before calling the SDK."""
@@ -44,6 +55,13 @@ class LLMClient:
         payload = encode_chat_payload(
             request, model=self._settings.model_name, deepseek_thinking=self._settings.deepseek_thinking,
         )
+        if self._settings.deepseek_thinking == "high":
+            for source, message in zip(request.messages, payload["messages"], strict=True):
+                if source.role == "assistant":
+                    if source.source_request_id not in self._opaque:
+                        raise ModelError("compatibility_error",
+                                         "Missing private reasoning history. Resume with thinking disabled.")
+                    message["reasoning_content"] = self._opaque[source.source_request_id]
         if self._settings.max_output_tokens is not None:
             payload["max_tokens"] = self._settings.max_output_tokens
         return payload
@@ -58,7 +76,9 @@ class LLMClient:
             raise ModelError("protocol_error", "A summary request requires only a system prompt and user data.")
         if type(max_output_tokens) is not int or max_output_tokens <= 0:
             raise ModelError("protocol_error", "A summary request requires a positive output token limit.")
-        return {**self.request_payload(request), "tool_choice": "none", "max_tokens": max_output_tokens}
+        mode = "disabled" if self._settings.deepseek_thinking else None
+        payload = encode_chat_payload(request, model=self._settings.model_name, deepseek_thinking=mode)
+        return {**payload, "tool_choice": "none", "max_tokens": max_output_tokens}
 
     def summarize(self, request: ChatRequest, *, max_output_tokens: int) -> ModelReply:
         """Call the configured model once for a text-only handoff."""
@@ -93,7 +113,12 @@ class LLMClient:
         try:
             choice = response.choices[0]
             message = choice.message
-            if getattr(message, "reasoning_content", None):
+            opaque = getattr(message, "reasoning_content", None)
+            if params.get("reasoning_effort") == "high":
+                if not isinstance(opaque, str):
+                    raise ModelError("compatibility_error", "Missing DeepSeek reasoning field in High mode.")
+                self._pending = opaque
+            elif opaque:
                 raise ModelError(
                     "compatibility_error",
                     "The endpoint returned reasoning_content. This client requires non-thinking tool calls. "

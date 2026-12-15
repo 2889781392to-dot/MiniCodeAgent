@@ -2,6 +2,10 @@
 
 ## 源码导读
 
+**一次工具回传**　从 [LLMClient.request_payload](src/minicodeagent/llm.py) 跟到 [AgentLoop._save_reply](src/minicodeagent/agent.py)。High 模式按请求 ID 在内存中关联服务商返回的推理字段。[ContextBuilder](src/minicodeagent/context/builder.py) 投影历史时保留关联，估算下一次输入时包含实发字段。Fork 会改写事件 ID，原请求 ID 保持不变。
+
+工具层按原始字符串校验参数，非法 JSON 留下拒绝回执。[wire_arguments](src/minicodeagent/chat_payload.py) 只在发送历史副本时用 `{}` 表示解析失败的参数。原调用不会以空参数执行。运行 `python -m pytest -q tests/test_llm.py -k high` 可观察模拟 SDK 对该路径的检查。
+
 **输出截断**　[请求组装](src/minicodeagent/llm.py)将主请求上限和摘要上限分开处理。[CLI](src/minicodeagent/cli.py) 在派发前检查显式上限是否能放进本地输出预留。服务商返回 `length` 时，即使带有工具参数也不执行，当前轮以 `output_length` 结束。[恢复测试](tests/test_context_overflow_cli.py)展示如何在同一会话用新的用户消息继续。自动调整思考模式和评测费用控制不属于 CLI。
 
 运行 `python examples/repair_demo.py`，按下表在一次真实的测试失败和修复中跟踪调用。只有模型决策使用脚本。

@@ -55,7 +55,7 @@ python examples/repair_demo.py
 
 ## 配置模型
 
-使用支持 Chat Completions 和原生工具调用的非思考模型。下面以 DeepSeek 为例。[.env.example](.env.example) 仅作参考，程序不会读取 `.env`。未设置 Base URL 时默认连接 OpenAI。
+使用支持 Chat Completions 和原生工具调用的服务。下面以 DeepSeek 非思考模式为例。[.env.example](.env.example) 仅作参考，程序不会读取 `.env`。未设置 Base URL 时默认连接 OpenAI。
 
 **Bash**
 
@@ -79,6 +79,12 @@ python -m minicodeagent doctor
 ```
 
 `doctor` 只检查本地配置，不验证远端凭据。连接其他服务时移除 DeepSeek 专用变量。以下任务命令会把模型可见的内容发给配置的服务，可能产生费用。请使用不含秘密的工作副本。
+
+### 可选的 DeepSeek High
+
+在上面的配置中把 `MINICODEAGENT_DEEPSEEK_THINKING` 改为 `high`。主请求默认输出上限为 8192，推理和回答共享额度。启用上下文压缩时可用 `--compact-context 32768 8192`。摘要仍独立限额并关闭思考。
+
+推理字段只在当前客户端内存中用于连续工具调用，不写入会话。重启后若需带着已有回答继续，请先切回 `disabled`。未配置该变量时由服务商决定模式，客户端会拒绝未预期的推理字段。
 
 ## 使用
 
@@ -118,7 +124,10 @@ python -m minicodeagent fork "$sid" --title alternative
 flowchart LR
     U[CLI / Session] --> A[AgentLoop]
     A --> C[ContextBuilder + 可选压缩]
-    C --> M[Chat Completions]
+    C --> D[组装请求与输出预留]
+    D --> M[Chat Completions]
+    M -->|输出截断| L[保存终态并停下]
+    L --> U
     M -->|工具调用| T[ToolRegistry]
     T -->|写入或命令| P[Diff / 单次批准]
     T -->|读取| W[Workspace]
@@ -142,7 +151,7 @@ flowchart LR
 python -m minicodeagent --workspace examples/bugfix --read-only --compact-context 32768 4096 --measure-context --message "梳理公开接口"
 ```
 
-请按模型调整窗口。第二个数是本地输出预留。可选环境变量 `MINICODEAGENT_MAX_OUTPUT_TOKENS` 单独设置主请求的 `max_tokens`，不覆盖摘要上限。启用压缩时，预留量至少要覆盖主请求上限。未设置时沿用原请求行为。
+请按模型调整窗口。第二个数是本地输出预留。可选环境变量 `MINICODEAGENT_MAX_OUTPUT_TOKENS` 单独设置主请求的 `max_tokens`，不覆盖摘要上限。启用压缩时，预留量至少要覆盖主请求上限。未指定主请求上限时，High 使用 8192，其他模式沿用服务商默认值。
 
 例如把主请求上限调到 8192，PowerShell 用 `$env:MINICODEAGENT_MAX_OUTPUT_TOKENS='8192'`，Bash 用 `export MINICODEAGENT_MAX_OUTPUT_TOKENS=8192`，再把上例改为 `--compact-context 32768 8192`。模型可能将输出全部用于推理。遇到 `output_length` 时不会执行截断的工具调用。持久会话可先查看当前文件，再通过 `resume --message` 开新一轮。Token 估算与服务商 usage 分开记录。
 
@@ -160,10 +169,16 @@ python -m minicodeagent --workspace examples/bugfix --read-only --compact-contex
 | job-rc4 · 非思考 4096 | 7/24 | 21 | 3 |
 | job-rc4 · 思考 High 4096 | 11/24 | 20 | 4 |
 | job-rc4 · 思考 High 8192 | 16/24 | 22 | 2 |
+| job-rc5 · 非思考 4096 | 16/30 | 25 | 5 |
+| job-rc5 · 思考 High 8192 | 18/30 | 25 | 5 |
+
+**job-rc5 独立验证**从未参与上一轮预算选型的任务中按语言各抽 5 题。两组都使用 DeepSeek V4.1 Flash 1214、相同工具与短提示，每题累计输出最多 32768 tokens。23 对共同有效，15 对均通过，6 对均失败，仅 High 通过 2 对。另有 7 对缺分。
+
+High 的请求次数从 525 降到 265，但出现 6 次纯推理截断。按总费用除以独立通过数，单次成功成本约为 US$0.0075，非思考约为 US$0.0077。要求交付文件确有变化时，两组分别通过 17 和 16 题。增益未达到预先设定的扩大评测条件，因此保留 High 为可选项。没有对这一版本另跑全量 140 题。
 
 job-rc4 选取六种语言各 4 题，每组每题从初始状态独立执行一次，单题累计输出上限相同。按表中三组顺序，**交付源码有变化且通过**分别为 7、9、14 题。两组 High 均有两题保持原代码也能通过。High 4096 另有一槽在本地拒绝后中断，保留原验收通过记录，主统计按缺失处理。
 
-两组 High 共同有效的 19 题中，只有 8192 通过的有 5 题，只有 4096 通过的有 1 题。输出截断从 11 次降至 4 次。定向样本不能外推到全部 140 题。思考模式由独立评测适配器切换，CLI 默认不开启 Skill，未加入自动路由。私有评测部署与原始记录不包含在 CLI 包内。
+两组 High 共同有效的 19 题中，只有 8192 通过的有 5 题，只有 4096 通过的有 1 题。输出截断从 11 次降至 4 次。定向样本不能外推到全部 140 题。CLI 默认不开启 Skill，也不自动切换模型。私有评测部署与原始记录不包含在 CLI 包内。
 
 ## 测试和源码
 
@@ -171,6 +186,8 @@ job-rc4 选取六种语言各 4 题，每组每题从初始状态独立执行一
 python -m pytest -q
 python -m pytest -q tests/test_execution_controls.py tests/test_cross_process_resume.py
 ```
+
+Windows 上如果归档测试报路径过长，请先把临时目录设到较短的可写路径，再运行测试。
 
 [核心循环](src/minicodeagent/agent.py) · [工具和权限](src/minicodeagent/tools/) · [执行证据](src/minicodeagent/execution/) · [上下文](src/minicodeagent/context/) · [会话](src/minicodeagent/session/) · [测试](tests/) · [架构与限制](ARCHITECTURE.md)
 

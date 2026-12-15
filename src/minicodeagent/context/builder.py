@@ -154,6 +154,7 @@ class ContextBuilder:
             elif isinstance(payload, AssistantMessagePayload):
                 messages.append(ChatMessage(
                     role="assistant", content=overrides.get(event.seq, payload.content), tool_calls=payload.tool_calls,
+                    source_request_id=payload.request_id,
                 ))
             elif isinstance(payload, ToolResultPayload):
                 messages.append(ChatMessage(

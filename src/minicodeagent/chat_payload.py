@@ -19,7 +19,19 @@ def encode_chat_payload(
         } for tool in request.tools]
     if deepseek_thinking == "disabled":
         params["extra_body"] = {"thinking": {"type": "disabled"}}
+    elif deepseek_thinking == "high":
+        params["extra_body"] = {"thinking": {"type": "enabled"}}
+        params["reasoning_effort"] = "high"
     return params
+
+
+def wire_arguments(raw: str) -> str:
+    """Preserve valid JSON exactly. Only the wire copy of a rejected call is normalized."""
+    try:
+        parse_tool_arguments(raw)
+    except (ValueError, RecursionError, OverflowError):
+        return "{}"
+    return raw
 
 
 def _message(message: ChatMessage) -> dict:
@@ -27,15 +39,10 @@ def _message(message: ChatMessage) -> dict:
     if message.tool_calls:
         calls = []
         for item in message.tool_calls:
-            try:
-                parse_tool_arguments(item.arguments_raw)
-                arguments = item.arguments_raw
-            except (ValueError, RecursionError, OverflowError):
-                arguments = "{}"
             calls.append({
                 "id": item.wire_id,
                 "type": "function",
-                "function": {"name": item.name, "arguments": arguments},
+                "function": {"name": item.name, "arguments": wire_arguments(item.arguments_raw)},
             })
         wire["tool_calls"] = calls
     if message.call_id is not None:
