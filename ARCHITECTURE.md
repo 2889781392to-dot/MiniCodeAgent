@@ -1,5 +1,36 @@
 # MiniCodeAgent 架构
 
+[运行示例](README.md#demo) · [评测方法和结果](docs/BENCHMARK.md) · [安全和评测边界](#安全和评测边界)
+
+一次编辑要回答三个问题。模型申请了什么操作，用户批准的内容是否真的执行，最后一次测试是否覆盖当前文件版本。沿着下面这条路径可以分别找到证据。
+
+```mermaid
+sequenceDiagram
+    participant M as 模型
+    participant A as AgentLoop
+    participant S as Session
+    participant T as ToolRegistry
+    participant U as 用户
+    A->>S: 登记请求 ID
+    A->>M: 当前历史和可用工具
+    M-->>A: 编辑请求与调用 ID
+    A->>S: 保存回复和待执行调用
+    A->>T: 校验参数、路径与文件前像
+    T->>U: 展示差异并申请批准
+    U-->>T: 本次决定
+    T->>S: 记录审批
+    alt 已批准且前像未变
+        T-->>A: 写入完成和新指纹
+    else 拒绝或文件变化
+        T-->>A: 未执行及原因
+    end
+    A->>S: 按调用 ID 保存结果
+    A->>M: 下一次请求携带工具回执
+    Note over A,T: 运行测试需要独立审批，编辑成功不会自动通过完成检查
+```
+
+图中为持久会话里的正常往返。预算不足、审批失败或进程中断时，以已经保存的事件为准。普通内存会话进程退出后无法恢复。
+
 ## 源码导读
 
 **一次工具回传**　从 [LLMClient.request_payload](src/minicodeagent/llm.py) 跟到 [AgentLoop._save_reply](src/minicodeagent/agent.py)。High 模式按请求 ID 在内存中关联服务商返回的推理字段。[ContextBuilder](src/minicodeagent/context/builder.py) 投影历史时保留关联，估算下一次输入时包含实发字段。Fork 会改写事件 ID，原请求 ID 保持不变。
@@ -73,7 +104,7 @@ Java Dominoes 的公开示例要求牌可以翻转。历史候选按无向图寻
 5. 编辑轮收到自然结束回复后，根据 [执行证据](src/minicodeagent/execution/evidence.py) 和 [完成门禁](src/minicodeagent/execution/gate.py) 核对实际改动和当前版本的验证。缺证据时最多发送一次有预算的继续反馈。会话恢复沿用已用额度和已保存的门禁状态。
 6. 达到停止条件时保存轮次终态。默认每轮主模型尝试 12 次，工具批次 8 次，每批 8 个调用。CLI 参数可明确调整。
 
-内部 `ToolCall` UUID 区别于服务商 ID。`ChatRequest`、`ModelReply`、`ToolResult` 与 `SessionEvent` 是主要合同。 [协议](src/minicodeagent/protocol.py) · [事件 Schema](src/minicodeagent/context/events.py)
+内部 `ToolCall` UUID 区别于服务商 ID。[请求与工具协议](src/minicodeagent/protocol.py)定义 `ChatRequest`、`ModelReply` 和 `ToolResult`。[事件定义](src/minicodeagent/context/events.py)描述这些事实如何写入 `SessionEvent`。
 
 ## 持久化及恢复
 

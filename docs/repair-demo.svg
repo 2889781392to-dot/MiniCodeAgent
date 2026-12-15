@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="274" viewBox="0 0 840 274" role="img" aria-labelledby="title desc">
+  <title id="title">MiniCodeAgent offline repair demo</title>
+  <desc id="desc">Selected lines from the Python demo. A scripted model uses real tools to fix total_even in a temporary copy. Both tests pass and the event log has no pending calls.</desc>
+  <rect width="840" height="274" rx="13" fill="#101922"/>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace" font-size="19" fill="#e1edf5" xml:space="preserve">
+    <text x="26" y="37"><tspan fill="#68e3c6">$ </tspan>python examples/repair_demo.py</text>
+    <text x="814" y="36" text-anchor="end" font-size="15" fill="#9db4ca">OFFLINE / SCRIPTED MODEL</text>
+    <path d="M0 56H840" stroke="#314353"/>
+    <text x="26" y="88" fill="#ffad9e">1. Pytest caught the bug: assert 0 == 6</text>
+    <text x="26" y="118">2. Edit preview (temporary copy only)</text>
+    <rect x="26" y="131" width="788" height="29" rx="3" fill="#39252f"/>
+    <rect x="26" y="162" width="788" height="29" rx="3" fill="#10362e"/>
+    <text x="38" y="152" fill="#ffb6ae">-'    return 0\r\n'</text>
+    <text x="38" y="183" fill="#89ecc2">+'    return sum(n for n in values if n % 2 == 0)\r\n'</text>
+    <text x="26" y="220" fill="#89ecc2">3. Final pytest: 2 passed | gate: completed</text>
+    <text x="26" y="250" fill="#b5cbe0">4. JSONL replay: 20 events, 0 pending calls</text>
+  </g>
+</svg>
