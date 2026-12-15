@@ -13,7 +13,7 @@ from minicodeagent.tools.registry import ToolRegistry
 from minicodeagent.tools.runtime import RuntimeTools
 from minicodeagent.workspace import Workspace
 
-# Recorded edit_file payload (job-rc1, Go Pig Latin, event 84). Everything around
+# Recorded edit_file payload (job-rc1, Go Pig Latin, call 82, receipt 84). Everything around
 # the loop is a small demonstration fixture, not the benchmark or its verifier.
 BEFORE = """	cons := 0
 	for cons < n && !isVowel(lower[cons]) {
