@@ -89,6 +89,16 @@ def test_workspace_rejects_siblings_and_absolute_escape(tmp_path):
     assert workspace.resolve_path(str(root / "a.py"), expect="write") == root.resolve() / "a.py"
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows device and stream paths")
+@pytest.mark.filterwarnings("error::DeprecationWarning")
+def test_windows_device_and_stream_paths_are_blocked(tmp_path):
+    workspace = Workspace(tmp_path)
+    for name in ("NUL.txt", "source.py:other"):
+        with pytest.raises(WorkspaceError, match="Device paths"):
+            workspace.resolve_path(name, expect="write")
+    assert workspace.resolve_path("null.py", expect="write") == tmp_path.resolve() / "null.py"
+
+
 def check_escape_link(root, outside):
     workspace = Workspace(root)
     registry = ToolRegistry()

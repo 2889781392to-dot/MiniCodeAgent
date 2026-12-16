@@ -37,10 +37,11 @@ class Workspace:
                 raise WorkspaceError("Drive-relative or rooted paths must be fully qualified.")
             if raw.is_absolute() and raw.anchor.casefold() != self.root.anchor.casefold():
                 raise WorkspaceError("Path is outside the workspace.")
-            if os.name == "nt" and (
-                raw.is_reserved() or any(":" in part for part in raw.parts if part != raw.anchor)
-            ):
-                raise WorkspaceError("Device paths and alternate data streams are unsupported.")
+            if os.name == "nt":
+                # Python 3.13 moved reserved-name checks from pathlib to ntpath.
+                reserved = os.path.isreserved(raw) if hasattr(os.path, "isreserved") else raw.is_reserved()
+                if reserved or any(":" in part for part in raw.parts if part != raw.anchor):
+                    raise WorkspaceError("Device paths and alternate data streams are unsupported.")
             target = (self.root / raw).resolve()
             if not target.is_relative_to(self.root):
                 raise WorkspaceError("Path is outside the workspace.")
