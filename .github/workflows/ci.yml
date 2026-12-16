@@ -40,6 +40,8 @@ jobs:
       - run: minicodeagent --help
       - name: Check benchmark denominators and recompute totals
         run: python docs/recompute.py
+      - name: Build the static trace gallery without deploying it
+        run: python demo/build.py
       - name: Export offline traces from the bundled replay and a fresh session
         run: |
           minicodeagent trace --demo -o replay.html
