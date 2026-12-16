@@ -1,0 +1,1264 @@
+{
+ "title": "Dominoes",
+ "status": "limited",
+ "rows": [
+  {
+   "seq": 1,
+   "seconds": 0.0,
+   "turn": 0,
+   "kind": "Session",
+   "label": "session created",
+   "status": "recorded",
+   "facts": {}
+  },
+  {
+   "seq": 2,
+   "seconds": 0.26,
+   "turn": 1,
+   "kind": "Session",
+   "label": "Turn 1",
+   "status": "recorded",
+   "facts": {}
+  },
+  {
+   "seq": 3,
+   "seconds": 0.27,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 01",
+   "status": "registered",
+   "facts": {
+    "Trigger": "initial",
+    "Attempt": 1
+   }
+  },
+  {
+   "seq": 4,
+   "seconds": 1.67,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 3,
+    "Tool calls": 2,
+    "Rejected calls": 0,
+    "Input": 1535,
+    "Output": 61,
+    "Requested": "list_files, read_file"
+   }
+  },
+  {
+   "seq": 5,
+   "seconds": 1.71,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "list_files",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 4
+   }
+  },
+  {
+   "seq": 6,
+   "seconds": 1.72,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "read_file",
+   "status": "error",
+   "facts": {
+    "Proposed at": 4
+   }
+  },
+  {
+   "seq": 7,
+   "seconds": 1.73,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 02",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 2
+   }
+  },
+  {
+   "seq": 8,
+   "seconds": 2.49,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 7,
+    "Tool calls": 2,
+    "Rejected calls": 0,
+    "Input": 1661,
+    "Output": 75,
+    "Requested": "read_file, read_file"
+   }
+  },
+  {
+   "seq": 9,
+   "seconds": 2.5,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "read_file",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 8
+   }
+  },
+  {
+   "seq": 10,
+   "seconds": 2.51,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "read_file",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 8
+   }
+  },
+  {
+   "seq": 11,
+   "seconds": 2.52,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 03",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 3
+   }
+  },
+  {
+   "seq": 12,
+   "seconds": 3.65,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 11,
+    "Tool calls": 2,
+    "Rejected calls": 0,
+    "Input": 1992,
+    "Output": 158,
+    "Requested": "list_files, search_code"
+   }
+  },
+  {
+   "seq": 13,
+   "seconds": 3.67,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "list_files",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 12
+   }
+  },
+  {
+   "seq": 14,
+   "seconds": 3.72,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "search_code",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 12
+   }
+  },
+  {
+   "seq": 15,
+   "seconds": 3.73,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 04",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 4
+   }
+  },
+  {
+   "seq": 16,
+   "seconds": 18.58,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 15,
+    "Tool calls": 2,
+    "Rejected calls": 0,
+    "Input": 2211,
+    "Output": 3429,
+    "Requested": "run_command, run_command"
+   }
+  },
+  {
+   "seq": 17,
+   "seconds": 18.59,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "denied",
+   "facts": {}
+  },
+  {
+   "seq": 18,
+   "seconds": 18.6,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "run_command",
+   "status": "not_started",
+   "facts": {
+    "Execution": "not_started",
+    "Proposed at": 16,
+    "Approval": 17
+   }
+  },
+  {
+   "seq": 19,
+   "seconds": 18.61,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "denied",
+   "facts": {}
+  },
+  {
+   "seq": 20,
+   "seconds": 18.62,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "run_command",
+   "status": "not_started",
+   "facts": {
+    "Execution": "not_started",
+    "Proposed at": 16,
+    "Approval": 19
+   }
+  },
+  {
+   "seq": 21,
+   "seconds": 18.64,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 05",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 5
+   }
+  },
+  {
+   "seq": 22,
+   "seconds": 50.9,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "length",
+   "facts": {
+    "Request": 21,
+    "Tool calls": 0,
+    "Rejected calls": 0,
+    "Input": 5882,
+    "Output": 8192
+   },
+   "step": "输出截断",
+   "note": "第 5 次回复用完了 8,192 个输出 tokens，未产生可执行的编辑。下一次请求来自当时实验的一次有界恢复。"
+  },
+  {
+   "seq": 23,
+   "seconds": 50.91,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 06",
+   "status": "registered",
+   "facts": {
+    "Trigger": "retry_length",
+    "Attempt": 6
+   }
+  },
+  {
+   "seq": 24,
+   "seconds": 51.62,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 23,
+    "Tool calls": 2,
+    "Rejected calls": 0,
+    "Input": 2450,
+    "Output": 81,
+    "Requested": "list_files, search_code"
+   }
+  },
+  {
+   "seq": 25,
+   "seconds": 51.66,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "list_files",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 24
+   }
+  },
+  {
+   "seq": 26,
+   "seconds": 51.71,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "search_code",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 24
+   }
+  },
+  {
+   "seq": 27,
+   "seconds": 51.72,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 07",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 7
+   }
+  },
+  {
+   "seq": 28,
+   "seconds": 54.51,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 27,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 2638,
+    "Output": 1535,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 29,
+   "seconds": 54.54,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 30,
+   "seconds": 54.56,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 28,
+    "Approval": 29
+   }
+  },
+  {
+   "seq": 31,
+   "seconds": 54.57,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 08",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 8
+   }
+  },
+  {
+   "seq": 32,
+   "seconds": 58.53,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 31,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 4195,
+    "Output": 1399,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 33,
+   "seconds": 58.56,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 34,
+   "seconds": 58.58,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 32,
+    "Approval": 33
+   }
+  },
+  {
+   "seq": 35,
+   "seconds": 58.59,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 09",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 9
+   }
+  },
+  {
+   "seq": 36,
+   "seconds": 62.2,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 35,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 5616,
+    "Output": 1295,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 37,
+   "seconds": 62.23,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 38,
+   "seconds": 62.25,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 36,
+    "Approval": 37
+   }
+  },
+  {
+   "seq": 39,
+   "seconds": 62.27,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 10",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 10
+   }
+  },
+  {
+   "seq": 40,
+   "seconds": 63.38,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 39,
+    "Tool calls": 2,
+    "Rejected calls": 0,
+    "Input": 6933,
+    "Output": 231,
+    "Requested": "write_file, write_file"
+   }
+  },
+  {
+   "seq": 41,
+   "seconds": 63.41,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 42,
+   "seconds": 63.43,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 02",
+    "Change": "Created",
+    "Proposed at": 40,
+    "Approval": 41
+   }
+  },
+  {
+   "seq": 43,
+   "seconds": 63.45,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 44,
+   "seconds": 63.48,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 03",
+    "Change": "Created",
+    "Proposed at": 40,
+    "Approval": 43
+   }
+  },
+  {
+   "seq": 45,
+   "seconds": 63.5,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 11",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 11
+   }
+  },
+  {
+   "seq": 46,
+   "seconds": 68.46,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 45,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 7202,
+    "Output": 1678,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 47,
+   "seconds": 68.49,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 48,
+   "seconds": 68.51,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 04",
+    "Change": "Created",
+    "Proposed at": 46,
+    "Approval": 47
+   }
+  },
+  {
+   "seq": 49,
+   "seconds": 68.54,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 12",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 12
+   }
+  },
+  {
+   "seq": 50,
+   "seconds": 69.35,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 49,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 8904,
+    "Output": 82,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 51,
+   "seconds": 69.37,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "run_command",
+   "status": "not_started",
+   "facts": {
+    "Execution": "not_started",
+    "Proposed at": 50
+   }
+  },
+  {
+   "seq": 52,
+   "seconds": 69.39,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 13",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 13
+   }
+  },
+  {
+   "seq": 53,
+   "seconds": 70.02,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 52,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 9110,
+    "Output": 82,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 54,
+   "seconds": 70.04,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 55,
+   "seconds": 87.12,
+   "turn": 1,
+   "kind": "Test",
+   "label": "gradle test",
+   "status": "ok",
+   "facts": {
+    "Exit code": 0,
+    "Proposed at": 53,
+    "Approval": 54
+   }
+  },
+  {
+   "seq": 56,
+   "seconds": 87.16,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 14",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 14
+   }
+  },
+  {
+   "seq": 57,
+   "seconds": 89.06,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 56,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 9427,
+    "Output": 480,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 58,
+   "seconds": 89.09,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 59,
+   "seconds": 89.12,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 05",
+    "Change": "Created",
+    "Proposed at": 57,
+    "Approval": 58
+   }
+  },
+  {
+   "seq": 60,
+   "seconds": 89.15,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 15",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 15
+   }
+  },
+  {
+   "seq": 61,
+   "seconds": 89.88,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 60,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 9931,
+    "Output": 85,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 62,
+   "seconds": 89.9,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 63,
+   "seconds": 109.64,
+   "turn": 1,
+   "kind": "Test",
+   "label": "gradle test",
+   "status": "error",
+   "facts": {
+    "Exit code": 1,
+    "Proposed at": 61,
+    "Approval": 62
+   }
+  },
+  {
+   "seq": 64,
+   "seconds": 109.68,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 16",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 16
+   }
+  },
+  {
+   "seq": 65,
+   "seconds": 111.13,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 64,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 12591,
+    "Output": 390,
+    "Requested": "edit_file"
+   }
+  },
+  {
+   "seq": 66,
+   "seconds": 111.17,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "edit_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 67,
+   "seconds": 111.19,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "edit_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 65,
+    "Approval": 66
+   }
+  },
+  {
+   "seq": 68,
+   "seconds": 111.23,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 17",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 17
+   }
+  },
+  {
+   "seq": 69,
+   "seconds": 112.01,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 68,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 13002,
+    "Output": 78,
+    "Requested": "read_file"
+   }
+  },
+  {
+   "seq": 70,
+   "seconds": 112.05,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "read_file",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 69
+   }
+  },
+  {
+   "seq": 71,
+   "seconds": 112.08,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 18",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 18
+   }
+  },
+  {
+   "seq": 72,
+   "seconds": 113.3,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 71,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 13363,
+    "Output": 197,
+    "Requested": "edit_file"
+   }
+  },
+  {
+   "seq": 73,
+   "seconds": 113.34,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "edit_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 74,
+   "seconds": 113.37,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "edit_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 72,
+    "Approval": 73
+   }
+  },
+  {
+   "seq": 75,
+   "seconds": 113.41,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 19",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 19
+   }
+  },
+  {
+   "seq": 76,
+   "seconds": 114.27,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 75,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 13581,
+    "Output": 82,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 77,
+   "seconds": 114.29,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 78,
+   "seconds": 132.63,
+   "turn": 1,
+   "kind": "Test",
+   "label": "gradle test",
+   "status": "error",
+   "facts": {
+    "Exit code": 1,
+    "Proposed at": 76,
+    "Approval": 77
+   }
+  },
+  {
+   "seq": 79,
+   "seconds": 132.68,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 20",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 20
+   }
+  },
+  {
+   "seq": 80,
+   "seconds": 133.46,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 79,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 14170,
+    "Output": 74,
+    "Requested": "read_file"
+   }
+  },
+  {
+   "seq": 81,
+   "seconds": 133.5,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "read_file",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 80
+   }
+  },
+  {
+   "seq": 82,
+   "seconds": 133.57,
+   "turn": 1,
+   "kind": "Context",
+   "label": "L2",
+   "status": "committed",
+   "facts": {
+    "Before": 20365,
+    "After": 18921,
+    "Estimated savings": 1444,
+    "Trigger": "threshold",
+    "Replacements": 2
+   },
+   "step": "L2 压缩",
+   "note": "运行时摘录了已消费的工具结果。整份请求的估算从 20,365 降至 18,921，节省 1,444 tokens。这里记录的是投影大小，不能直接换算成费用。"
+  },
+  {
+   "seq": 83,
+   "seconds": 133.6,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 21",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 21
+   }
+  },
+  {
+   "seq": 84,
+   "seconds": 137.09,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 83,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 14076,
+    "Output": 1271,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 85,
+   "seconds": 137.13,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 86,
+   "seconds": 137.17,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 84,
+    "Approval": 85
+   }
+  },
+  {
+   "seq": 87,
+   "seconds": 137.23,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 22",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 22
+   }
+  },
+  {
+   "seq": 88,
+   "seconds": 138.23,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 87,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 15369,
+    "Output": 82,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 89,
+   "seconds": 138.27,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 90,
+   "seconds": 154.63,
+   "turn": 1,
+   "kind": "Test",
+   "label": "gradle test",
+   "status": "error",
+   "facts": {
+    "Exit code": 1,
+    "Proposed at": 88,
+    "Approval": 89
+   }
+  },
+  {
+   "seq": 91,
+   "seconds": 154.71,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 23",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 23
+   }
+  },
+  {
+   "seq": 92,
+   "seconds": 157.03,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 91,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 15974,
+    "Output": 636,
+    "Requested": "edit_file"
+   }
+  },
+  {
+   "seq": 93,
+   "seconds": 157.08,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "edit_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 94,
+   "seconds": 157.11,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "edit_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 92,
+    "Approval": 93
+   }
+  },
+  {
+   "seq": 95,
+   "seconds": 157.18,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 24",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 24
+   }
+  },
+  {
+   "seq": 96,
+   "seconds": 157.91,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 95,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 16631,
+    "Output": 82,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 97,
+   "seconds": 157.95,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 98,
+   "seconds": 176.55,
+   "turn": 1,
+   "kind": "Test",
+   "label": "gradle test",
+   "status": "error",
+   "facts": {
+    "Exit code": 1,
+    "Proposed at": 96,
+    "Approval": 97
+   },
+   "step": "复验失败",
+   "note": "最后一次编辑后再次运行 Gradle。测试仍然失败，模型没有交付正确的牌链。"
+  },
+  {
+   "seq": 99,
+   "seconds": 176.63,
+   "turn": 1,
+   "kind": "Gate",
+   "label": "context_budget",
+   "status": "limited",
+   "facts": {},
+   "step": "预算停止",
+   "note": "按历史配置离线复算，第 25 次请求需要 23,350 个输入 tokens，容量为 22,937。新的摘录反而更长，运行时在发送前停止。独立验收通过 11/13 个用例。",
+   "snippet": "23,350 − 22,937 = 413 tokens over budget"
+  }
+ ],
+ "pending": 0,
+ "unknown": 0,
+ "changed": true,
+ "verification": "No current receipt",
+ "verifier": "Failed",
+ "language": "Java",
+ "focus": 82
+}

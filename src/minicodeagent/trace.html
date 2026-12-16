@@ -78,10 +78,12 @@ footer{padding:18px 0 32px;font-size:12px}
 <script id="trace" type="application/json">{{TRACE_DATA}}</script>
 <script>
 'use strict';
-const data=JSON.parse(document.getElementById('trace').textContent);
+const payload=JSON.parse(document.getElementById('trace').textContent);
+if(!payload.cases) renderTrace(payload);
+function renderTrace(data,onSelect){
 const rows=data.rows, byId=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US');
 const palette={Model:'#83aaff',Approval:'#b695fc',Tool:'#54cede',Edit:'#55dfae',Test:'#ffbd71',Context:'#f28bbd',Gate:'#e2ebf6',Session:'#95a6ba'};
-const bad=r=>['error','failed','timeout','unknown','interrupted','denied','not_started','length','business_failed','limited','validation_failed'].includes(r.status);
+const bad=r=>['error','failed','timeout','unknown','interrupted','denied','not_started','length','business_failed','limited','validation_failed','missing_validation'].includes(r.status);
 const tone=r=>bad(r)?'var(--red)':palette[r.kind];
 function el(tag,text,cls=''){
  const e=document.createElement(tag);e.textContent=text;e.className=cls;return e;
@@ -100,7 +102,7 @@ byId('source').textContent=data.language?data.language+' / Historical replay':'S
 byId('status').textContent='Runtime · '+data.status;
 byId('status').classList.add(data.status==='completed'?'good':'warn');
 byId('grade').textContent='Independent verifier · '+(data.verifier||'Not recorded');
-if(data.verifier)byId('grade').classList.add('good');
+if(data.verifier)byId('grade').classList.add(data.verifier==='Passed'?'good':'bad');
 byId('range').textContent=rows.length+' events · '+rows.at(-1).seconds+'s';
 byId('evidence').textContent='Last turn · Pytest: '+data.verification+(data.changed?' · changes recorded':'');
 byId('pending').textContent=data.pending+' pending · '+data.unknown+' uncertain (incl. pending)';
@@ -125,6 +127,7 @@ const buttons=Object.keys(filters).map(k=>{
 function jump(n){filter='All';search.value='';selected=n;render()}
 for(const r of rows){
  const b=button('',()=>jump(r.seq));b.title='#'+r.seq+' '+r.label+' · '+r.status;b.setAttribute('aria-label',b.title);
+ b.tabIndex=-1; // Every event is already keyboard-accessible in the list.
  b.style.setProperty('--tone',tone(r));b.style.height=(bad(r)?34:r.kind==='Model'?16:24)+'px';strip.append(b);
 }
 function inspect(r){
@@ -147,9 +150,9 @@ function inspect(r){
   for(const line of r.snippet.split('\n'))code.append(el('span',line,line.startsWith('-')?'bad':line.startsWith('+')?'good':''));
   box.append(code);
  }
- if(r.kind==='Context')box.append(el('p','Estimated request size at commit time. Savings are local estimates, not provider billing.'));
+ if(r.kind==='Context' && !r.note)box.append(el('p','Estimated request size at commit time. Savings are local estimates, not provider billing.'));
  if(r.kind==='Approval')box.append(el('p','This is a permission decision. Check the corresponding tool receipt for execution.'));
- if(data.focus){
+ if(data.focus && !onSelect){
   const steps=el('div','','steps');
   for(const row of rows.filter(x=>x.note)){
    const b=button('#'+row.seq+' '+({Edit:'Edit',Gate:'End'}[row.kind]||row.status),()=>jump(row.seq));
@@ -182,9 +185,12 @@ function select(r){
   if(active)list.scrollTop=b.offsetTop-list.firstChild.offsetTop-list.clientHeight/2+b.clientHeight/2;
  }
  if(r)inspect(r);
+ onSelect?.(r);
 }
 search.oninput=render;
 render();
+return jump;
+}
 </script>
 </body>
 </html>

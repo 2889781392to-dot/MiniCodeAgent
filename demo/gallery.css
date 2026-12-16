@@ -1,0 +1,91 @@
+
+/* The gallery uses the CLI viewer's colors and receipt layout. */
+body{background:radial-gradient(ellipse at 20% 0%,#102432 0,transparent 52%),var(--bg);min-height:100vh;font-family:system-ui,"Microsoft YaHei UI","PingFang SC",sans-serif}
+header,nav,main{max-width:1320px;margin:auto;padding-inline:3%}
+header a,nav a{color:inherit;text-decoration:none}
+header a{padding:6px 12px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+header a:hover{border-color:var(--mint)}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-block:21px}
+nav a{--accent:var(--mint);display:flex;align-items:center;gap:15px;padding:16px;border-radius:13px;background:#111b27;border:1px solid var(--line)}
+nav a:nth-child(2){--accent:var(--amber)}
+nav a:nth-child(3){--accent:#c9a8ff}
+nav a[aria-current],nav a:hover{border-color:var(--accent);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 10%,#111b27),#111b27)}
+nav a[aria-current]::after{content:'';width:8px;height:8px;margin-left:auto;background:var(--accent);border-radius:50%;box-shadow:0 0 10px var(--accent)}
+nav svg{width:42px;flex:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none;color:var(--accent);padding:6px}
+nav b{font-size:18px;letter-spacing:-.25px}
+nav small{display:block;font:13px/1.6 system-ui,sans-serif;color:var(--muted)}
+.title{margin:18px 0 12px}
+h1{font-size:clamp(20px,2vw,26px);font-weight:600;letter-spacing:0}
+.guide{display:flex;align-items:center;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.guide button{font:13px/1.6 var(--mono),"Microsoft YaHei UI","PingFang SC",sans-serif;white-space:pre}
+.guide button[aria-pressed=true]{border-color:var(--mint)}
+.metric{padding:10px 16px}
+.metric strong{font-size:22px}
+.overview{margin:12px 0;padding:12px 18px}
+#strip{height:48px}
+#inspector{display:flex;flex-direction:column;min-width:0}
+#inspector p{margin:10px 0}
+#inspector dl{order:1;margin:12px 0 0}
+#inspector pre{margin:0}
+#inspector h3{overflow-wrap:anywhere}
+#events{height:356px;overscroll-behavior:contain}
+.filters input{min-width:0}
+.event{grid-template-columns:34px 72px minmax(0,1fr) minmax(0,auto)}
+.event span:last-child{overflow-wrap:anywhere;text-align:right}
+@media(max-width:1060px){
+  nav a{gap:8px;padding:12px}
+  .filters input{width:110px}
+  .metrics{gap:7px}
+  .metric{padding:10px}
+}
+@media(max-width:920px){
+  #inspector{grid-row:1;width:100%}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .metric{font-size:12px}
+  nav a[aria-current]::after{display:none}
+  .title .right{margin-left:auto}
+  .legend{gap:9px}
+  #events{height:275px}
+}
+@media(max-width:720px){
+  header{height:51px;font-size:14px}
+  header a{padding:5px 8px}
+  nav{gap:6px;margin-block:12px}
+  nav a{flex-direction:column;align-items:start;gap:3px;padding:9px;border-radius:9px}
+  nav svg{width:25px;padding:1px}
+  nav b{font-size:clamp(12px,3.4vw,16px)}
+  nav small{font-size:11px;line-height:1.4}
+  .title{gap:6px;margin:13px 0 9px}
+  h1{width:100%;font-size:19px}
+  .title .right{margin-left:0}
+  .pill{font-size:11px}
+  .guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+  .guide button{font-size:12px;padding:6px 1px}
+  .metrics{display:flex;flex-wrap:wrap;gap:5px}
+  .metric,.metric:last-child{flex:1 0 28%;padding:7px 9px}
+  .metric strong{font-size:17px}
+  .metric small{font-size:10px}
+  .overview{padding:9px 11px;margin:10px 0}
+  h2{font-size:14px}
+  #strip{gap:1px;height:43px}
+  #strip button{min-width:1px}
+  .legend{display:none}
+  #evidence{display:none}
+  #pending{margin-left:0;font-size:11px}
+  #inspector{padding:12px}
+  .filters{gap:4px;padding:8px}
+  .filters button{font-size:12px;padding:7px 5px}
+  .filters input{width:100%;font-size:16px}
+  .event{grid-template-columns:28px 74px minmax(0,1fr) minmax(0,26%);padding:10px 6px;gap:4px;font-size:12px}
+  .guide button:last-child:nth-child(odd){grid-column:1/-1}
+  .event .dot:before{margin-right:4px}
+  pre{font-size:12px}
+}
+@media(max-width:420px){
+  header .dim{display:none}
+  nav small{font-size:10px}
+  .metric{font-size:11px}
+  .metric small{display:none}
+  .guide button{min-height:38px}
+}
