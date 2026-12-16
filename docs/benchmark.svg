@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="262" viewBox="0 0 920 262" role="img" aria-labelledby="title desc">
+  <title id="title">Reasoning budget comparisons</title>
+  <desc id="desc">Each row uses its own baseline. On 24 tasks, length stops fell from 11 to 4. On 30 separate tasks, requests fell from 525 to 265 and input tokens from 3,340,371 to 1,457,324.</desc>
+  <rect width="920" height="262" rx="14" fill="#0d1521"/>
+  <g font-family="Segoe UI,Arial,sans-serif" fill="#e7eff8" font-size="17">
+    <g fill="#a8bfdb" font-size="15" font-weight="600" letter-spacing="0.6">
+      <text x="26" y="34">24 TASKS</text>
+      <text x="235" y="34">HIGH 4096 → HIGH 8192</text>
+      <text x="26" y="141">30 TASKS</text>
+      <text x="235" y="141">NON-THINKING 4096 → HIGH 8192</text>
+    </g>
+    <path d="M26 103H894" stroke="#2b3b51"/>
+    <g transform="translate(0 72)">
+      <text x="26" y="5">Length stops</text>
+      <rect x="235" y="-12" width="286" height="8" rx="4" fill="#748cac"/>
+      <rect x="235" y="3" width="104.0" height="8" rx="4" fill="#60d8bc"/>
+      <text x="565" y="5">11 → 4</text>
+      <text x="892" y="6" text-anchor="end" font-size="22" font-weight="600" fill="#60d8bc">−63.6%</text>
+    </g>
+    <g transform="translate(0 180)">
+      <text x="26" y="5">Model requests</text>
+      <rect x="235" y="-12" width="286" height="8" rx="4" fill="#748cac"/>
+      <rect x="235" y="3" width="144.4" height="8" rx="4" fill="#60d8bc"/>
+      <text x="565" y="5">525 → 265</text>
+      <text x="892" y="6" text-anchor="end" font-size="22" font-weight="600" fill="#60d8bc">−49.5%</text>
+    </g>
+    <g transform="translate(0 232)">
+      <text x="26" y="5">Input tokens</text>
+      <rect x="235" y="-12" width="286" height="8" rx="4" fill="#748cac"/>
+      <rect x="235" y="3" width="124.8" height="8" rx="4" fill="#60d8bc"/>
+      <text x="565" y="5">3,340,371 → 1,457,324</text>
+      <text x="892" y="6" text-anchor="end" font-size="22" font-weight="600" fill="#60d8bc">−56.4%</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="482" height="26" viewBox="0 0 482 26" role="img" aria-label="Python 3.11+, 500+ tests, 6 languages, offline replay">
+  <g fill="#142135">
+    <rect width="118" height="26" rx="6"/>
+    <rect x="126" width="104" height="26" rx="6"/>
+    <rect x="238" width="113" height="26" rx="6"/>
+    <rect x="359" width="123" height="26" rx="6"/>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#e6f2ff" text-anchor="middle">
+    <text x="59" y="18">Python <tspan fill="#7adcca">3.11+</tspan></text>
+    <text x="178" y="18"><tspan fill="#7adcca">500+</tspan> tests</text>
+    <text x="295" y="18"><tspan fill="#7adcca">6</tspan> languages</text>
+    <text x="421" y="18"><tspan fill="#7adcca">Offline</tspan> replay</text>
+  </g>
+</svg>
