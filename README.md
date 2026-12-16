@@ -2,17 +2,29 @@
 
 **Reliable Coding Agent Runtime for Long-Horizon Software Engineering**
 
-![Python 3.11+ · 500+ tests · 6 languages · Offline replay](docs/status.svg)
+[![CI](https://github.com/2889781392to-dot/MiniCodeAgent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/2889781392to-dot/MiniCodeAgent/actions/workflows/ci.yml) ![Python 3.11+ · 500+ tests · 6 languages · Offline replay](docs/status.svg)
 
-MiniCodeAgent 是一个用 Python 构建的命令行编程助手。模型在你的项目里读代码、提出修改、运行测试。写入前可以审查 Diff，结束后可以追溯**哪一版代码跑了哪些用例，以及任务为什么停下**。
+MiniCodeAgent 是一个 Python 编程助手。你可以在终端审查模型提出的修改，批准编辑和测试，并沿着执行记录追溯**哪次改动解决了失败，哪些结论还缺少证据**。
 
-[快速体验](#installation--quick-start) · [执行轨迹](#demo) · [Benchmark](#benchmark) · [架构与源码](ARCHITECTURE.md) · [连接模型](docs/USAGE.md)
+**[▶ Live Demo · 在线查看三条真实轨迹](https://2889781392to-dot.github.io/MiniCodeAgent/)**　无需安装或 API Key
 
-[![真实 Go 修复轨迹。左侧时间线展示从测试失败到修改、复验的过程，右侧是第 84 条编辑回执和差异。](docs/trace.png)](#demo)
+[本地体验](#installation--quick-start) · [架构与源码](ARCHITECTURE.md) · [Benchmark](#benchmark) · [连接模型](docs/USAGE.md)
+
+[![Trace Explorer。切换案例，沿失败、修改、复验和独立验收查看工具回执。](docs/trace.png)](https://2889781392to-dot.github.io/MiniCodeAgent/)
+
+## Demo
+
+| 真实任务 | 值得追踪的瞬间 |
+| --- | --- |
+| [Go · Pig Latin](https://2889781392to-dot.github.io/MiniCodeAgent/#pig-latin) | 两个单词转换失败。改动一处循环条件后，原测试和独立验收均通过。 |
+| [Java · Dominoes](https://2889781392to-dot.github.io/MiniCodeAgent/#dominoes) | L2 压缩节省了约 1,444 个输入 tokens，后续请求为什么仍然超出窗口？ |
+| [JavaScript · Go Counting](https://2889781392to-dot.github.io/MiniCodeAgent/#go-counting) | 自建测试从失败变成 8 项全绿。改动发生在测试还是生产代码里？ |
+
+选择关键事件，点击编号回到原调用与审批。页面只回放[脱敏后的历史记录](demo/README.md)，不会执行代码或连接模型。
 
 ## Installation & Quick Start
 
-需要 **Python 3.11+**。下载仓库后在根目录执行一组命令。安装依赖后可以完全离线体验，**无需 API Key**。
+需要 **Python 3.11+**。在仓库根目录执行以下命令，安装依赖后可离线运行。
 
 **Bash / zsh**
 
@@ -24,7 +36,8 @@ python -m minicodeagent trace --demo -o replay.html
 python examples/repair_demo.py --trace repair.html
 ```
 
-**Windows PowerShell**
+<details>
+<summary>Windows PowerShell</summary>
 
 ```powershell
 python -m venv .venv
@@ -33,27 +46,18 @@ python -m venv .venv
 .\.venv\Scripts\python.exe examples/repair_demo.py --trace repair.html
 ```
 
-用浏览器打开 **`replay.html`** 查看真实模型的一次 Go 修复，或打开 **`repair.html`** 检查刚刚在本机执行的 Python 修复。两个文件都可独立打开。再次运行时请换一个文件名，导出器会保护已有文件。
+</details>
 
-## Demo
-
-**沿着失败断言看一次真实编辑。** 在 `replay.html` 搜索事件编号，点右侧的关联编号可跳回调用与审批。
-
-| 事件 | Go · Pig Latin |
-| --- | --- |
-| `#80` 测试失败 | 模型把 `my` 转成了 `myay`，`rhythm` 也出现同类错误。 |
-| `#84` 编辑回执 | 扫描辅音前缀时，遇到非首位的 `y` 就停止。 |
-| `#88` 复验 | 保留原测试并重新运行，两个失败消失。 |
-| `#98` 结束 | 工具批次用尽，Runtime 标为 `limited`。这次交付的代码通过了外部独立验收。 |
-
-有 Go 1.18+ 时运行 `python examples/replay_repair.py`，在[精简项目](examples/replay_repair.py)中复现失败、原始编辑和三条检查。演示不含外部评分器。
+打开 `replay.html` 回放 Go 编辑，打开 `repair.html` 检查刚刚运行的 Python 修复。导出时请使用新的文件名。
 
 <details>
-<summary>本地 Python 修复为什么先报错？</summary>
+<summary>为什么第一次测试会失败？</summary>
 
-[离线脚本](examples/repair_demo.py)在临时目录中运行一个[有缺陷的求和函数](examples/bugfix/README.md)。模型决策由脚本提供，编辑、Pytest 和会话回放实际执行。第一次失败是预期行为。修复后应看到 `2 passed | gate: completed` 和 `0 pending calls`。
+[演示脚本](examples/repair_demo.py)把有缺陷的求和函数复制到临时目录。脚本提供模型决策，实际执行编辑、Pytest 和 JSONL 回放。最终应看到 `2 passed | gate: completed` 和 `0 pending calls`。
 
 ![本地 Python 修复的终端输出](docs/repair-demo.svg)
+
+装有 Go 1.18+ 时，还可用 `python examples/replay_repair.py` 在精简项目中复现 Pig Latin 的失败、原始编辑和三条检查。
 
 </details>
 
@@ -74,28 +78,17 @@ flowchart LR
 - **按收益压缩。** [L1～L4](ARCHITECTURE.md#预算和分层上下文)依次处理冗余空白、工具摘录、归档与摘要。压缩后重新估算整份请求，只有缩小且能放入预算的投影才会提交。原始事件仍可追溯。
 - **从事件恢复。** [持久会话](ARCHITECTURE.md#持久化及恢复)按 JSONL 重建额度、工具状态和未结调用。副作用未知时先确认，避免重复执行。
 
-## 连接自己的项目
-
-[配置模型](docs/USAGE.md)后，在已激活的虚拟环境中运行以下 Bash 命令。普通交互只保留内存历史。用 `new` 创建持久会话可随时导出离线轨迹。
-
-```bash
-python -m minicodeagent doctor
-sid=$(python -m minicodeagent new --workspace . --title review)
-python -m minicodeagent resume "$sid" --read-only --message "说明主要入口和测试方式"
-python -m minicodeagent trace --session "$sid" -o trace.html
-```
-
-`resume` 会向配置的服务商发送模型可见内容，可能产生费用。默认文件编辑和命令需要逐次确认，**获批命令使用当前账户权限**。只在可信工作区执行。分享轨迹前请核对内容，不要公开原始会话。
+[配置模型和持久会话](docs/USAGE.md)后，可以用 `minicodeagent trace --session <UUID> -o trace.html` 导出自己的离线轨迹。只在可信项目中批准命令，命令将使用当前账户的权限。
 
 ## Benchmark
 
 **6 种语言 · 140 道固定任务 · 460 次累计运行 · 7,210 次真实请求 · 46,184,262 tokens**
 
-两次全量评测在同一组 Aider Polyglot 任务上独立验收，历史基线通过 **86/140**，后续全量通过 **73/140**。基线中 C++ 通过 **14/16（87.5%）**，JavaScript 通过 **26/31（83.9%）**。缺分计入分母。当前候选未重新跑全量。
+两次历史全量评测使用同一组 Aider Polyglot 任务，独立验收分别通过 **86/140** 和 **73/140**，缺分计入分母。首轮 C++ 通过 14/16，JavaScript 通过 26/31。累计用量还包含五组对照实验。
 
-![24 题 High 4096 到 High 8192 截断次数下降 63.6%。另 30 题非思考 4096 到 High 8192 主请求减少 49.5%，输入减少 56.4%。](docs/benchmark.svg)
+![24 题 High 4096 到 High 8192 的截断次数下降 63.6%。另 30 题非思考 4096 到 High 8192 主请求减少 49.5%，输入减少 56.4%。](docs/benchmark.svg)
 
-30 题对照中，通过数从 16 增至 18，输出 tokens 增加 34.0%，估算总费用从 US$0.1240 升至 US$0.1343。High 保持可选。两次全量和五组对照均计入运行总量，同一任务可能出现多次。
+30 题对照中，通过数从 16 增至 18，输出 tokens 增加 34.0%，估算总费用从 US$0.1240 升至 US$0.1343。High 保持可选。
 
 [实验设计与分语言结果](docs/BENCHMARK.md) · [截断恢复为何仍会失败](ARCHITECTURE.md#截断恢复后的失败案例) · [汇总数据](docs/cohorts.csv)
 

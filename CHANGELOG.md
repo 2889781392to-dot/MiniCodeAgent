@@ -1,6 +1,11 @@
 # 更新记录
 
-## Unreleased
+## 0.1.0 · 待发布
+
+### Trace Explorer
+
+- [在线演示](https://2889781392to-dot.github.io/MiniCodeAgent/)收录了 Go、Java 和 JavaScript 三条真实轨迹。可按关键事件跳转，比较工具回执、当前修订和独立验收。
+- [本地构建](demo/README.md)使用标准库，生成单个可离线打开的 HTML。普通 CI 不会发布站点。
 
 ### 执行与回放
 
