@@ -30,3 +30,6 @@ dist/
 /PERFORMANCE_*_AUDIT.*
 /PERFORMANCE_*_ABLATION*.md
 /minicodereport.md
+/trace.html
+/repair.html
+/replay.html

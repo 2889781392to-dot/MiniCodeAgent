@@ -1,4 +1,5 @@
 """Offline walkthrough. Scripted model, real tools, real pytest, temporary Session."""
+import argparse
 import json
 from pathlib import Path
 import shutil
@@ -42,7 +43,7 @@ class ScriptedModel:
         return ModelReply(tool_calls=(call,), finish_reason="tool_calls")
 
 
-def run(root):
+def run(root, trace=None):
     project = root / "workspace"
     project.mkdir()
     for name in ("totals.py", "test_totals.py"):
@@ -71,9 +72,18 @@ def run(root):
         raise RuntimeError("Missing verification evidence.")
     print(f"3. Final pytest: {outcome.content} | gate: {outcome.status}")
     print(f"4. JSONL replay: {replay.last_seq} events, {len(replay.pending_calls)} pending calls")
+    if trace:
+        from minicodeagent.trace import export_trace
+        export_trace(trace, replay)
+        print(f"5. Offline trace saved to {trace}")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--trace", type=Path, help="Export the temporary session to a new .html file.")
+    args = parser.parse_args()
+    if args.trace and (args.trace.suffix.lower() != ".html" or args.trace.exists()):
+        parser.error("Choose a new .html file.")
     print("Offline demo | scripted model | real filesystem and pytest | no API")
     with TemporaryDirectory(prefix="mca-demo-") as folder:
-        run(Path(folder).resolve())
+        run(Path(folder).resolve(), args.trace)

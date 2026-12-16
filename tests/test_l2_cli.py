@@ -211,6 +211,10 @@ def test_l2_layers_reach_fake_sdk_and_reuse_view_on_transient_retry(history_sess
     assert log.read_bytes().startswith(before) and after.state.history[:len(prior.state.history)] == prior.state.history
     commit, = [e.payload for e in after.state.history if e.type == "compaction_committed"]
     assert commit.levels == ("L1", "L2")
+    from minicodeagent.trace import project_trace
+    compressed, = [row for row in project_trace(after)["rows"] if row["kind"] == "Context"]
+    assert compressed["label"] == "L1 + L2"
+    assert compressed["facts"]["Estimated savings"] == _wire_tokens(original) - _wire_tokens(sent) > 0
     by_seq = {item.target_seq: item.content for item in commit.replacements}
     assert set(by_seq) == set(targets)
     assert [by_seq[seq] for seq in targets[1:]] == [m["content"] for m in results[:2]]

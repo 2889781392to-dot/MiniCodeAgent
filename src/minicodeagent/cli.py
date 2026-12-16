@@ -321,6 +321,11 @@ def _session_command(command: str, argv: list[str], runtime: RuntimeTools) -> in
     if command == "new":
         parser.add_argument("--workspace", type=Path, default=Path.cwd(), help="Project directory.")
         parser.add_argument("--title", help="Defaults to the project directory name.")
+    elif command == "trace":
+        source = parser.add_mutually_exclusive_group(required=True)
+        source.add_argument("--session", type=UUID, help="Read a local session by ID.")
+        source.add_argument("--demo", action="store_true", help="Use the bundled, sanitized Go trace.")
+        parser.add_argument("-o", "--output", type=Path, required=True, help="New standalone .html file.")
     elif command == "show":
         parser.add_argument("session_id", type=UUID)
     elif command in {"resume", "fork"}:
@@ -353,6 +358,23 @@ def _session_command(command: str, argv: list[str], runtime: RuntimeTools) -> in
         options.archive_root = root / "archives"
     if command == "resume" and options.message is not None and not options.message.strip():
         parser.error("--message cannot be blank")
+    if command == "trace":
+        from .trace import export_trace
+
+        try:
+            replay = None
+            if options.session:
+                store = JsonlEventStore(options.data_root or Path.home() / ".minicodeagent")
+                replay = SessionReplay(store).replay(options.session, "")
+            export_trace(options.output, replay)
+        except FileExistsError:
+            _print("Output already exists. Choose a new HTML file.", sys.stderr)
+            return 2
+        except (ValueError, EventStoreError, OSError):
+            _print("Trace export failed. Check the session, data root and output .html path.", sys.stderr)
+            return 2
+        _print(f"Saved offline trace to {options.output}", sys.stdout)
+        return 0
     try:
         root = options.data_root if options.data_root is not None else Path.home() / ".minicodeagent"
         store = JsonlEventStore(root)
@@ -390,11 +412,11 @@ def main(
     runtime = RuntimeTools(approve_action or confirm_action, command_limit=command_limit, command_identity=command_identity)
     if args and args[0] == "doctor":
         return _doctor(args[1:])
-    if args and args[0] in {"new", "list", "show", "resume", "fork"}:
+    if args and args[0] in {"new", "list", "show", "resume", "fork", "trace"}:
         return _session_command(args[0], args[1:], runtime)
     parser = argparse.ArgumentParser(
         description="A local coding agent with six workspace tools.",
-        epilog="Check settings with doctor. Session commands: new, list, show, resume and fork. Use COMMAND --help.",
+        epilog="Check settings with doctor. Session commands: new, list, show, resume, fork and trace. Use COMMAND --help.",
     )
     parser.add_argument("--workspace", type=Path, default=Path.cwd(), help="Project directory (default: current directory).")
     parser.add_argument("--python", type=_python_path, help="Absolute Python executable for this run.")

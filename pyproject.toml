@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "minicodeagent"
 version = "0.1.0"
-description = "A lightweight local Python coding agent"
+description = "Reliable coding agent runtime for long-horizon software engineering"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -26,6 +26,7 @@ test = ["pytest>=8,<10"]
 where = ["src"]
 
 [tool.setuptools.package-data]
+"minicodeagent" = ["trace.html", "trace-demo.json"]
 "minicodeagent.skills" = ["*/SKILL.md"]
 
 [tool.pytest.ini_options]

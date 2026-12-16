@@ -38,8 +38,10 @@ jobs:
         run: python -m pip install ".[test]"
       - run: python -m pip check
       - run: minicodeagent --help
-      - name: Run the offline repair demo
-        run: python examples/repair_demo.py
+      - name: Export offline traces from the bundled replay and a fresh session
+        run: |
+          minicodeagent trace --demo -o replay.html
+          python examples/repair_demo.py --trace repair.html
       - name: Test the agent with local fixtures
         run: python -m pytest -q
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0

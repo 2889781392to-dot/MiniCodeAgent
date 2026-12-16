@@ -1,0 +1,1253 @@
+{
+ "title": "Pig Latin",
+ "status": "limited",
+ "rows": [
+  {
+   "seq": 1,
+   "seconds": 0.0,
+   "turn": 0,
+   "kind": "Session",
+   "label": "session created",
+   "status": "recorded",
+   "facts": {}
+  },
+  {
+   "seq": 2,
+   "seconds": 0.05,
+   "turn": 1,
+   "kind": "Session",
+   "label": "Turn 1",
+   "status": "recorded",
+   "facts": {}
+  },
+  {
+   "seq": 3,
+   "seconds": 0.06,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 01",
+   "status": "registered",
+   "facts": {
+    "Trigger": "initial",
+    "Attempt": 1
+   }
+  },
+  {
+   "seq": 4,
+   "seconds": 0.49,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 3,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 2107,
+    "Output": 36,
+    "Requested": "list_files"
+   }
+  },
+  {
+   "seq": 5,
+   "seconds": 0.5,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "list_files",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 4
+   }
+  },
+  {
+   "seq": 6,
+   "seconds": 0.51,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 02",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 2
+   }
+  },
+  {
+   "seq": 7,
+   "seconds": 1.07,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 6,
+    "Tool calls": 2,
+    "Rejected calls": 0,
+    "Input": 2162,
+    "Output": 69,
+    "Requested": "read_file, read_file"
+   }
+  },
+  {
+   "seq": 8,
+   "seconds": 1.08,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "read_file",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 7
+   }
+  },
+  {
+   "seq": 9,
+   "seconds": 1.08,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "read_file",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 7
+   }
+  },
+  {
+   "seq": 10,
+   "seconds": 1.09,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 03",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 3
+   }
+  },
+  {
+   "seq": 11,
+   "seconds": 2.35,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 10,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 2303,
+    "Output": 433,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 12,
+   "seconds": 2.36,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 13,
+   "seconds": 2.38,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 11,
+    "Approval": 12
+   }
+  },
+  {
+   "seq": 14,
+   "seconds": 2.39,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 04",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 4
+   }
+  },
+  {
+   "seq": 15,
+   "seconds": 3.81,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 14,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 2754,
+    "Output": 343,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 16,
+   "seconds": 3.83,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 17,
+   "seconds": 3.84,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 02",
+    "Change": "Created",
+    "Proposed at": 15,
+    "Approval": 16
+   }
+  },
+  {
+   "seq": 18,
+   "seconds": 3.85,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 05",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 5
+   }
+  },
+  {
+   "seq": 19,
+   "seconds": 4.54,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 18,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 3116,
+    "Output": 83,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 20,
+   "seconds": 4.55,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 21,
+   "seconds": 36.68,
+   "turn": 1,
+   "kind": "Test",
+   "label": "go test",
+   "status": "timeout",
+   "facts": {
+    "Exit code": -9,
+    "Execution": "unknown",
+    "Proposed at": 19,
+    "Approval": 20
+   }
+  },
+  {
+   "seq": 22,
+   "seconds": 36.69,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 06",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 6
+   }
+  },
+  {
+   "seq": 23,
+   "seconds": 37.23,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 22,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 3225,
+    "Output": 91,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 24,
+   "seconds": 37.25,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 25,
+   "seconds": 47.42,
+   "turn": 1,
+   "kind": "Test",
+   "label": "go test",
+   "status": "error",
+   "facts": {
+    "Exit code": 1,
+    "Proposed at": 23,
+    "Approval": 24
+   }
+  },
+  {
+   "seq": 26,
+   "seconds": 47.44,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 07",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 7
+   }
+  },
+  {
+   "seq": 27,
+   "seconds": 48.66,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 26,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 3573,
+    "Output": 309,
+    "Requested": "edit_file"
+   }
+  },
+  {
+   "seq": 28,
+   "seconds": 48.68,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "edit_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 29,
+   "seconds": 48.7,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "edit_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 27,
+    "Approval": 28
+   }
+  },
+  {
+   "seq": 30,
+   "seconds": 48.72,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 08",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 8
+   }
+  },
+  {
+   "seq": 31,
+   "seconds": 49.72,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 30,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 3899,
+    "Output": 290,
+    "Requested": "edit_file"
+   }
+  },
+  {
+   "seq": 32,
+   "seconds": 49.74,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "edit_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 33,
+   "seconds": 49.75,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "edit_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 31,
+    "Approval": 32
+   }
+  },
+  {
+   "seq": 34,
+   "seconds": 49.77,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 09",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 9
+   }
+  },
+  {
+   "seq": 35,
+   "seconds": 50.31,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 34,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 4206,
+    "Output": 61,
+    "Requested": "read_file"
+   }
+  },
+  {
+   "seq": 36,
+   "seconds": 50.33,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "read_file",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 35
+   }
+  },
+  {
+   "seq": 37,
+   "seconds": 50.35,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 10",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 10
+   }
+  },
+  {
+   "seq": 38,
+   "seconds": 51.94,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 37,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 4849,
+    "Output": 428,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 39,
+   "seconds": 51.96,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 40,
+   "seconds": 51.98,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 38,
+    "Approval": 39
+   }
+  },
+  {
+   "seq": 41,
+   "seconds": 52.0,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 11",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 11
+   }
+  },
+  {
+   "seq": 42,
+   "seconds": 53.09,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 41,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 5295,
+    "Output": 309,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 43,
+   "seconds": 53.11,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 44,
+   "seconds": 53.13,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 02",
+    "Change": "Modified",
+    "Proposed at": 42,
+    "Approval": 43
+   }
+  },
+  {
+   "seq": 45,
+   "seconds": 53.16,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 12",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 12
+   }
+  },
+  {
+   "seq": 46,
+   "seconds": 53.75,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 45,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 5623,
+    "Output": 91,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 47,
+   "seconds": 53.76,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 48,
+   "seconds": 55.61,
+   "turn": 1,
+   "kind": "Test",
+   "label": "go test",
+   "status": "error",
+   "facts": {
+    "Exit code": 1,
+    "Proposed at": 46,
+    "Approval": 47
+   }
+  },
+  {
+   "seq": 49,
+   "seconds": 55.63,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 13",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 13
+   }
+  },
+  {
+   "seq": 50,
+   "seconds": 56.61,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 49,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 5912,
+    "Output": 214,
+    "Requested": "edit_file"
+   }
+  },
+  {
+   "seq": 51,
+   "seconds": 56.63,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "edit_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 52,
+   "seconds": 56.66,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "edit_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 50,
+    "Approval": 51
+   }
+  },
+  {
+   "seq": 53,
+   "seconds": 56.68,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 14",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 14
+   }
+  },
+  {
+   "seq": 54,
+   "seconds": 57.38,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 53,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 6143,
+    "Output": 91,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 55,
+   "seconds": 57.4,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 56,
+   "seconds": 59.05,
+   "turn": 1,
+   "kind": "Test",
+   "label": "go test",
+   "status": "error",
+   "facts": {
+    "Exit code": 1,
+    "Proposed at": 54,
+    "Approval": 55
+   }
+  },
+  {
+   "seq": 57,
+   "seconds": 59.07,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 15",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 15
+   }
+  },
+  {
+   "seq": 58,
+   "seconds": 60.45,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 57,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 6379,
+    "Output": 487,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 59,
+   "seconds": 60.48,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 60,
+   "seconds": 60.51,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 58,
+    "Approval": 59
+   }
+  },
+  {
+   "seq": 61,
+   "seconds": 60.53,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 16",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 16
+   }
+  },
+  {
+   "seq": 62,
+   "seconds": 61.29,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 61,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 6884,
+    "Output": 141,
+    "Requested": "edit_file"
+   }
+  },
+  {
+   "seq": 63,
+   "seconds": 61.33,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "edit_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 64,
+   "seconds": 61.36,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "edit_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 02",
+    "Change": "Modified",
+    "Proposed at": 62,
+    "Approval": 63
+   }
+  },
+  {
+   "seq": 65,
+   "seconds": 61.4,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 17",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 17
+   }
+  },
+  {
+   "seq": 66,
+   "seconds": 61.95,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 65,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 7043,
+    "Output": 91,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 67,
+   "seconds": 61.97,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 68,
+   "seconds": 63.62,
+   "turn": 1,
+   "kind": "Test",
+   "label": "go test",
+   "status": "error",
+   "facts": {
+    "Exit code": 1,
+    "Proposed at": 66,
+    "Approval": 67
+   }
+  },
+  {
+   "seq": 69,
+   "seconds": 63.65,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 18",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 18
+   }
+  },
+  {
+   "seq": 70,
+   "seconds": 65.35,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 69,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 7279,
+    "Output": 560,
+    "Requested": "write_file"
+   }
+  },
+  {
+   "seq": 71,
+   "seconds": 65.38,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "write_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 72,
+   "seconds": 65.41,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "write_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 70,
+    "Approval": 71
+   }
+  },
+  {
+   "seq": 73,
+   "seconds": 65.44,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 19",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 19
+   }
+  },
+  {
+   "seq": 74,
+   "seconds": 66.07,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 73,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 7857,
+    "Output": 118,
+    "Requested": "edit_file"
+   }
+  },
+  {
+   "seq": 75,
+   "seconds": 66.1,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "edit_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 76,
+   "seconds": 66.13,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "edit_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 02",
+    "Change": "Modified",
+    "Proposed at": 74,
+    "Approval": 75
+   }
+  },
+  {
+   "seq": 77,
+   "seconds": 66.16,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 20",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 20
+   }
+  },
+  {
+   "seq": 78,
+   "seconds": 66.67,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 77,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 7993,
+    "Output": 91,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 79,
+   "seconds": 66.69,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 80,
+   "seconds": 68.4,
+   "turn": 1,
+   "kind": "Test",
+   "label": "go test",
+   "status": "error",
+   "facts": {
+    "Exit code": 1,
+    "Proposed at": 78,
+    "Approval": 79
+   },
+   "note": "Two expectations failed. The scan treated a non-initial y as a consonant.",
+   "snippet": "my        myay       → ymay\nrhythm    rhythmay   → ythmrhay"
+  },
+  {
+   "seq": 81,
+   "seconds": 68.43,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 21",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 21
+   }
+  },
+  {
+   "seq": 82,
+   "seconds": 69.24,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 81,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 8182,
+    "Output": 209,
+    "Requested": "edit_file"
+   }
+  },
+  {
+   "seq": 83,
+   "seconds": 69.28,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "edit_file",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 84,
+   "seconds": 69.31,
+   "turn": 1,
+   "kind": "Edit",
+   "label": "edit_file",
+   "status": "ok",
+   "facts": {
+    "File": "File 01",
+    "Change": "Modified",
+    "Proposed at": 82,
+    "Approval": 83
+   },
+   "note": "The model narrowed the scan condition. A leading y still behaves as a consonant.",
+   "snippet": "- for cons < n && !isVowel(lower[cons]) {\n+ for cons < n && !isVowel(lower[cons]) && !(lower[cons] == 'y' && cons > 0) {"
+  },
+  {
+   "seq": 85,
+   "seconds": 69.34,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 22",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 22
+   }
+  },
+  {
+   "seq": 86,
+   "seconds": 69.88,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 85,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 8408,
+    "Output": 91,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 87,
+   "seconds": 69.91,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "approved",
+   "facts": {}
+  },
+  {
+   "seq": 88,
+   "seconds": 71.51,
+   "turn": 1,
+   "kind": "Test",
+   "label": "go test",
+   "status": "ok",
+   "facts": {
+    "Exit code": 0,
+    "Proposed at": 86,
+    "Approval": 87
+   },
+   "note": "The same Go test command exited successfully after the edit. Independent verification ran separately."
+  },
+  {
+   "seq": 89,
+   "seconds": 71.55,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 23",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 23
+   }
+  },
+  {
+   "seq": 90,
+   "seconds": 72.23,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 89,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 8534,
+    "Output": 40,
+    "Requested": "read_file"
+   }
+  },
+  {
+   "seq": 91,
+   "seconds": 72.26,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "read_file",
+   "status": "ok",
+   "facts": {
+    "Proposed at": 90
+   }
+  },
+  {
+   "seq": 92,
+   "seconds": 72.29,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 24",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 24
+   }
+  },
+  {
+   "seq": 93,
+   "seconds": 73.33,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 92,
+    "Tool calls": 1,
+    "Rejected calls": 0,
+    "Input": 9284,
+    "Output": 92,
+    "Requested": "run_command"
+   }
+  },
+  {
+   "seq": 94,
+   "seconds": 73.36,
+   "turn": 1,
+   "kind": "Approval",
+   "label": "run_command",
+   "status": "denied",
+   "facts": {}
+  },
+  {
+   "seq": 95,
+   "seconds": 73.39,
+   "turn": 1,
+   "kind": "Tool",
+   "label": "run_command",
+   "status": "not_started",
+   "facts": {
+    "Execution": "not_started",
+    "Proposed at": 93,
+    "Approval": 94
+   }
+  },
+  {
+   "seq": 96,
+   "seconds": 73.43,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Request 25",
+   "status": "registered",
+   "facts": {
+    "Trigger": "after_tools",
+    "Attempt": 25
+   }
+  },
+  {
+   "seq": 97,
+   "seconds": 74.39,
+   "turn": 1,
+   "kind": "Model",
+   "label": "Response",
+   "status": "tool_calls",
+   "facts": {
+    "Request": 96,
+    "Tool calls": 0,
+    "Rejected calls": 1,
+    "Input": 9500,
+    "Output": 308
+   }
+  },
+  {
+   "seq": 98,
+   "seconds": 74.43,
+   "turn": 1,
+   "kind": "Gate",
+   "label": "tool_batch_limit",
+   "status": "limited",
+   "facts": {},
+   "note": "The runtime reached its tool batch limit. The independent verifier accepted the submitted code."
+  }
+ ],
+ "pending": 0,
+ "unknown": 1,
+ "changed": true,
+ "verification": "No current receipt",
+ "language": "Go",
+ "verifier": "Passed",
+ "focus": 84
+}
