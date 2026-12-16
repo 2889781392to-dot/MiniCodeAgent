@@ -181,7 +181,10 @@ def test_walk_files_skips_entries_marked_as_reparse_points(tmp_path, monkeypatch
                 for entry in entries
             )
 
-    monkeypatch.setattr(workspace_module, "os", SimpleNamespace(name=os.name, scandir=scan_with_reparse_metadata))
+    monkeypatch.setattr(
+        workspace_module, "os",
+        SimpleNamespace(name=os.name, path=os.path, scandir=scan_with_reparse_metadata),
+    )
     workspace = Workspace(root)
     assert list(workspace.walk_files(root)) == [visible]
 
