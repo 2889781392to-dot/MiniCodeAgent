@@ -92,6 +92,10 @@ def pytest_checks(receipt: Path, cwd: str) -> tuple[int, list[str], list[str]]:
                 failed.append(key)
             elif case.find("error") is not None:
                 errors = True
+                # Setup/teardown errors on named tests require a successful rerun.
+                # Collection errors may have no runnable test identity.
+                if case.get("classname") and case.get("name"):
+                    failed.append(key)
             elif case.find("skipped") is None:
                 passed.append(key)
         return (0 if failed or errors else len(passed)), passed, failed

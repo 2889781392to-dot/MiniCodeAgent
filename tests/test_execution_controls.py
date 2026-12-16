@@ -231,6 +231,24 @@ def test_unrelated_green_cannot_clear_failed_node_on_final_revision(tmp_path, mo
     assert history()[-1].payload.reason == "model_stop"
 
 
+def test_fixture_error_needs_the_same_test_to_run_again(tmp_path, monkeypatch):
+    argv = [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    workspace, resume, _, history = session(tmp_path, monkeypatch, [
+        tools("write_file", path="answer.py", content="value = 1\n"),
+        tools("run_command", argv=argv),
+        tools("edit_file", path="answer.py", old_text="1", new_text="42"),
+        tools("run_command", argv=argv + ["test_answer.py::test_other"]),
+        stop(), tools("run_command", argv=argv + ["test_answer.py::test_result"]), stop(),
+    ])
+    (workspace / "test_answer.py").write_text(
+        "import pytest\nfrom answer import value\n@pytest.fixture\n"
+        "def checked():\n    assert value == 42\n    return value\n"
+        "def test_result(checked): assert checked == 42\ndef test_other(): assert True\n")
+    assert cli.main([*resume, "--message", "Verify both cases."], approve_action=lambda _: True) == 0
+    assert [e.payload.reason for e in history() if e.type == "completion_gate_feedback"] == ["validation_failed"]
+    assert history()[-1].payload.reason == "model_stop"
+
+
 def test_pytest_recheck_uses_node_identity_and_excludes_skips(tmp_path):
     from minicodeagent.execution.evidence import pytest_checks
 
